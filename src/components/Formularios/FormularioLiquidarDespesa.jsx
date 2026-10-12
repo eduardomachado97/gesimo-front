@@ -17,17 +17,13 @@ export default function FormularioLiquidarDespesa({ despesa, onClose, onSuccess 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!arquivo) {
-      setErro("Selecione o arquivo do comprovante.");
-      return;
-    }
 
     setErro(null);
     setEnviando(true);
     try {
       const token = localStorage.getItem("@gesimo:token");
       const payload = new FormData();
-      payload.append("file", arquivo);
+      if (arquivo) payload.append("file", arquivo);
       payload.append("dataPagamento", dataPagamento);
       await api.patch(`/imoveis/despesas/${despesa.id}/pagamento`, payload, {
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data" },
@@ -49,14 +45,16 @@ export default function FormularioLiquidarDespesa({ despesa, onClose, onSuccess 
       </div>
 
       <div>
-        <label className="block text-sm text-gray-700 mb-1">Comprovante</label>
+        <label className="block text-sm text-gray-700 mb-1">Comprovante (opcional)</label>
         <input
           type="file"
           accept=".pdf,image/*"
           onChange={(e) => setArquivo(e.target.files?.[0] || null)}
-          required
           className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
         />
+        <p className="text-xs text-gray-500 mt-1">
+          Recomendado, mas não obrigatório. Sem comprovante, a despesa fica marcada como paga com um alerta de pendência.
+        </p>
       </div>
 
       <div>
