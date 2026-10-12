@@ -44,7 +44,7 @@ export default function DetalhesImovel() {
 
   const [imovel, setImovel] = useState(null);
   const [carregando, setCarregando] = useState(true);
-  const [abaAtiva, setAbaAtiva] = useState("visao-geral");
+  const [abaAtiva, setAbaAtiva] = useState(location.state?.abaInicial || "visao-geral");
   const [modalEdicaoAberto, setModalEdicaoAberto] = useState(isEditInit);
   const [modalContratoAberto, setModalContratoAberto] = useState(false);
   const [modalDespesaAberto, setModalDespesaAberto] = useState(false);
@@ -55,7 +55,7 @@ export default function DetalhesImovel() {
   const [contratoEmEdicao, setContratoEmEdicao] = useState(null);
   const [despesasImovel, setDespesasImovel] = useState([]);
   const [carregandoDespesas, setCarregandoDespesas] = useState(true);
-  const [filtroDespesas, setFiltroDespesas] = useState(FILTRO_DESPESAS_VAZIO);
+  const [filtroDespesas, setFiltroDespesas] = useState({ ...FILTRO_DESPESAS_VAZIO, ...location.state?.filtroInicial });
   const [despesaEmLiquidacao, setDespesaEmLiquidacao] = useState(null);
   const [despesaParaExcluir, setDespesaParaExcluir] = useState(null);
   const [excluindoDespesa, setExcluindoDespesa] = useState(false);
@@ -978,6 +978,11 @@ export default function DetalhesImovel() {
             imovelId={imovel.id}
             proprietarios={proprietariosParaContrato}
             onClose={() => setModalInformeAberto(false)}
+            aoVerDespesasSemComprovante={() => {
+              setModalInformeAberto(false);
+              setAbaAtiva("despesas");
+              setFiltroDespesas({ ...FILTRO_DESPESAS_VAZIO, situacao: "SEM_COMPROVANTE" });
+            }}
           />
         </ModalContainer>
       )}

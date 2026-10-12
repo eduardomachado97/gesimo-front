@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Button from "../Button";
 import { api } from "../../services/api";
 import { prepararInformeRendimentos, baixarInformeRendimentosPdf } from "../../services/informeRendimentos";
@@ -26,6 +27,10 @@ export default function ModalGerarInformeRendimentos({
   locadorDocumento,
   imoveis = [], // lista de imóveis do locador — só usado quando locadorId vem fixo
   onClose,
+  // Chamado (sem argumentos) quando o usuário confirma, após o download, que quer ver as despesas
+  // sem comprovante do imóvel gerado. Só é passado pela tela do próprio Imóvel, que já pode mudar de
+  // aba/filtro localmente; vindo da tela do Locador, não há callback e a navegação é feita por URL.
+  aoVerDespesasSemComprovante,
 }) {
   const [ano, setAno] = useState(new Date().getFullYear());
   const [imovelEscolhido, setImovelEscolhido] = useState(imovelId ? String(imovelId) : "");
@@ -34,6 +39,11 @@ export default function ModalGerarInformeRendimentos({
   );
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState(null);
+  // Após o download, em vez de fechar direto, oferece o atalho para a aba de despesas do imóvel
+  // filtrada em "pagas sem comprovante" — a confirmação de aluguel recebido usada no informe não
+  // exige comprovante, mas o risco de não tê-lo ainda precisa ficar visível para o usuário.
+  const [informeGerado, setInformeGerado] = useState(false);
+  const navigate = useNavigate();
 
   const gerarEBaixar = async (e) => {
     e.preventDefault();
@@ -83,7 +93,7 @@ export default function ModalGerarInformeRendimentos({
       });
 
       baixarBlob(blob, nomeArquivo);
-      onClose();
+      setInformeGerado(true);
     } catch (erroRequisicao) {
       console.error("Erro ao gerar o informe de rendimentos:", erroRequisicao);
       setErro(mensagemDeErro(erroRequisicao, "Erro ao gerar o informe de rendimentos."));
@@ -91,6 +101,37 @@ export default function ModalGerarInformeRendimentos({
       setGerando(false);
     }
   };
+
+  const verDespesasSemComprovante = () => {
+    if (aoVerDespesasSemComprovante) {
+      aoVerDespesasSemComprovante();
+      return;
+    }
+    navigate(`/imoveis/${imovelEscolhido}`, {
+      state: { abaInicial: "despesas", filtroInicial: { situacao: "SEM_COMPROVANTE" } },
+    });
+    onClose();
+  };
+
+  if (informeGerado) {
+    return (
+      <div className="p-6 space-y-4">
+        <p className="text-sm text-gray-700">
+          Informe de Rendimentos gerado e baixado com sucesso. Gostaria de ver as despesas pagas sem
+          comprovante anexado para esse imóvel?
+        </p>
+
+        <div className="pt-4 flex justify-end gap-3 border-t">
+          <Button variant="secondary" type="button" onClick={onClose}>
+            Não, fechar
+          </Button>
+          <Button variant="primary" type="button" onClick={verDespesasSemComprovante}>
+            Ver despesas sem comprovante
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={gerarEBaixar} className="p-6 space-y-4">
