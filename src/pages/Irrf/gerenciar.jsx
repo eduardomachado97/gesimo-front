@@ -6,9 +6,13 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import ModalContainer from "../../components/ModalContainer";
 import FormularioTabelaIrrf from "../../components/Formularios/FormularioTabelaIrrf";
+import FormularioIndiceEconomico from "../../components/Formularios/FormularioIndiceEconomico";
 import useTabelasIrrf from "../../hooks/useTabelasIrrf";
+import useIndices from "../../hooks/useIndices";
 import { excluirTabelaIrrf } from "../../services/irrf";
+import { excluirIndice } from "../../services/indices";
 import { formatarData } from "../../utils/formatacao";
+import { formatarPercentual } from "../../utils/posse";
 import { mensagemDeErro } from "../../utils/erros";
 import { ROTULOS_SITUACAO, descreverVigencia, formVazio, tabelaParaForm } from "../../utils/irrf";
 
@@ -16,8 +20,48 @@ const AVISO_NOVA = "Os valores vieram da tabela vigente. Informe a data de iníc
 const AVISO_EM_VIGOR =
   "Esta tabela já está (ou já esteve) em vigor. Alterá-la muda o resultado de novos cálculos das competências desse período.";
 
-// Cadastro e manutenção das tabelas IRRF (somente ADMIN; a rota e o menu já filtram, e o servidor confere de novo)
+const ABAS = [
+  { id: "tabela-irrf", label: "Tabela IRRF" },
+  { id: "indices", label: "Índices (IGP-M/IPCA)" },
+];
+
+// Cadastro e manutenção da tabela IRRF e dos índices econômicos (somente ADMIN; a rota e o menu já
+// filtram, e o servidor confere de novo).
 export default function GerenciarIrrf() {
+  const [abaAtiva, setAbaAtiva] = useState("tabela-irrf");
+
+  return (
+    <LayoutPagina
+      titulo="Gerenciar Índices e Tabelas IRRF"
+      descricao="Cadastre uma nova versão da tabela IRRF quando a oficial mudar, e registre os índices econômicos (IGP-M/IPCA) usados no reajuste de contratos."
+      trilha={[ITEM_DASHBOARD, { label: "Índices e Tabelas IRRF", path: "/irrf" }, { label: "Gerenciar" }]}
+    >
+      <div className="border-b border-gray-200 mb-6">
+        <nav className="flex gap-8">
+          {ABAS.map((aba) => (
+            <button
+              key={aba.id}
+              onClick={() => setAbaAtiva(aba.id)}
+              className={`pb-4 text-sm font-medium transition-colors relative
+                ${abaAtiva === aba.id ? "text-blue-600" : "text-gray-500 hover:text-gray-800"}
+              `}
+            >
+              {aba.label}
+              {abaAtiva === aba.id && (
+                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-t-full"></span>
+              )}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {abaAtiva === "tabela-irrf" && <AbaGerenciarTabelaIrrf />}
+      {abaAtiva === "indices" && <AbaGerenciarIndices />}
+    </LayoutPagina>
+  );
+}
+
+function AbaGerenciarTabelaIrrf() {
   const { tabelas, carregando, erro, recarregar } = useTabelasIrrf();
   // { tabela } = editando; { tabela: null } = nova
   const [modal, setModal] = useState(null);
@@ -57,11 +101,7 @@ export default function GerenciarIrrf() {
   };
 
   return (
-    <LayoutPagina
-      titulo="Gerenciar tabelas IRRF"
-      descricao="Cadastre uma nova versão quando a tabela oficial mudar. Cada cálculo usa a versão vigente na data de competência."
-      trilha={[ITEM_DASHBOARD, { label: "Tabelas IRRF", path: "/irrf" }, { label: "Gerenciar" }]}
-    >
+    <>
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-lg font-semibold text-gray-900">Versões cadastradas</h2>
@@ -149,6 +189,127 @@ export default function GerenciarIrrf() {
           <FormularioTabelaIrrf {...formularioDoModal()} onClose={fecharModal} onSuccess={salvou} />
         </ModalContainer>
       )}
-    </LayoutPagina>
+    </>
+  );
+}
+
+function AbaGerenciarIndices() {
+  const { indices, carregando, erro, recarregar } = useIndices();
+  // { indice } = editando; { indice: null } = novo
+  const [modal, setModal] = useState(null);
+
+  const fecharModal = () => setModal(null);
+  const salvou = () => {
+    fecharModal();
+    recarregar();
+  };
+
+  const excluir = async (indice) => {
+    const pergunta = `Excluir o índice ${indice.tipo} registrado em ${formatarData(indice.dataReferencia)}?`;
+    if (!window.confirm(pergunta)) return;
+
+    try {
+      await excluirIndice(indice.id);
+      recarregar();
+    } catch (e) {
+      console.error("Erro ao excluir o índice econômico:", e);
+      alert(mensagemDeErro(e, "Erro ao excluir o índice econômico."));
+    }
+  };
+
+  return (
+    <>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-lg font-semibold text-gray-900">Índices cadastrados</h2>
+          <Button variant="primary" icon={Plus} onClick={() => setModal({ indice: null })}>
+            Novo índice
+          </Button>
+        </div>
+
+        {carregando && <p className="text-gray-500">Carregando índices...</p>}
+
+        {!carregando && erro && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {erro}
+          </div>
+        )}
+
+        {!carregando && !erro && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs text-gray-500 uppercase bg-gray-50/50 border-b border-gray-100">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">Índice</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Data de referência</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Variação acumulada (12 meses)</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Origem</th>
+                  <th scope="col" className="px-4 py-3 font-medium text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {indices.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                      Nenhum índice cadastrado. Use "Novo índice" para cadastrar o primeiro.
+                    </td>
+                  </tr>
+                )}
+
+                {indices.map((indice) => (
+                  <tr key={indice.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-4 py-4 font-medium text-gray-900">{indice.tipo === "IGPM" ? "IGP-M" : "IPCA"}</td>
+                    <td className="px-4 py-4 text-gray-500">{formatarData(indice.dataReferencia)}</td>
+                    <td className="px-4 py-4 text-gray-500">{formatarPercentual(indice.valorAcumulado12Meses)}</td>
+                    <td className="px-4 py-4">
+                      <Badge variant={indice.origem}>
+                        {indice.origem === "API_BCB" ? "API do Banco Central" : "Manual"}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setModal({ indice })}
+                          title="Editar"
+                          aria-label={`Editar índice ${indice.tipo} de ${formatarData(indice.dataReferencia)}`}
+                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-full transition-colors"
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => excluir(indice)}
+                          title="Excluir"
+                          aria-label={`Excluir índice ${indice.tipo} de ${formatarData(indice.dataReferencia)}`}
+                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {modal && (
+        <ModalContainer
+          isOpen
+          onClose={fecharModal}
+          title={modal.indice ? "Editar índice econômico" : "Novo índice econômico"}
+        >
+          <FormularioIndiceEconomico
+            indiceInicial={modal.indice}
+            indiceId={modal.indice?.id ?? null}
+            onClose={fecharModal}
+            onSuccess={salvou}
+          />
+        </ModalContainer>
+      )}
+    </>
   );
 }
