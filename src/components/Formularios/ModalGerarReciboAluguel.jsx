@@ -1,0 +1,122 @@
+import { useState } from "react";
+import Button from "../Button";
+import { api } from "../../services/api";
+import { prepararReciboAluguel, baixarReciboAluguelPdf } from "../../services/recibos";
+import { buscarContaBancariaPadrao } from "../../services/contaBancaria";
+import { baixarBlob } from "../../utils/download";
+import { mensagemDeErro } from "../../utils/erros";
+import { nomeDoLocatario, documentoDoLocatario, enderecoDoImovel } from "../../utils/posse";
+
+const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white";
+
+// Modal da tela do Locador: escolhe QUAL imóvel (se o locador tiver mais de um) e o mês de referência,
+// e gera o Recibo de Aluguel — comprovante de que o corretor recebeu o aluguel do locatário e está
+// repassando ao locador o valor líquido, descontada a comissão. Nunca bloqueia por "aluguel ainda não
+// pago": o próprio PDF mostra claramente o que está pendente (mesma filosofia da Memória de Cálculo e
+// do Informe de Rendimentos).
+export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locadorDocumento, imoveis = [], onClose }) {
+  const [imovelEscolhido, setImovelEscolhido] = useState(imoveis.length === 1 ? String(imoveis[0].id) : "");
+  const [competencia, setCompetencia] = useState(new Date().toISOString().slice(0, 7));
+  const [gerando, setGerando] = useState(false);
+  const [erro, setErro] = useState(null);
+
+  // nomeLocador/documentoLocador já vêm prontos da tela do locador (que sempre os fornece)
+  const nomeLocador = locadorNome;
+  const documentoLocador = locadorDocumento;
+
+  const gerarEBaixar = async (e) => {
+    e.preventDefault();
+
+    if (!imovelEscolhido) {
+      setErro("Selecione o imóvel.");
+      return;
+    }
+
+    setErro(null);
+    setGerando(true);
+    try {
+      const competenciaData = `${competencia}-01`;
+
+      // A prévia diz qual é o locatário atual do imóvel — só se sabe isso depois de consultar o
+      // contrato ativo (mesmo padrão em 2 passos já usado no Informe de Rendimentos).
+      const previa = await prepararReciboAluguel({ idImovel: imovelEscolhido, idLocador: locadorId, competencia: competenciaData });
+
+      let nomeLocatario;
+      let documentoLocatario;
+      if (previa.contrato?.idLocatario) {
+        const resposta = await api.get(`/locatarios/${previa.contrato.idLocatario}`);
+        const locatario = resposta.data?.data ?? resposta.data;
+        nomeLocatario = nomeDoLocatario(locatario);
+        documentoLocatario = documentoDoLocatario(locatario);
+      }
+
+      const contaPadrao = await buscarContaBancariaPadrao();
+
+      const { blob, nomeArquivo } = await baixarReciboAluguelPdf({
+        idImovel: imovelEscolhido,
+        idLocador: locadorId,
+        competencia: competenciaData,
+        nomeLocador,
+        documentoLocador,
+        ...(nomeLocatario && { nomeLocatario, documentoLocatario }),
+        ...(contaPadrao && { nomeAdministradora: contaPadrao.titular, documentoAdministradora: contaPadrao.documentoTitular }),
+      });
+
+      baixarBlob(blob, nomeArquivo);
+      onClose();
+    } catch (erroRequisicao) {
+      console.error("Erro ao gerar o recibo de aluguel:", erroRequisicao);
+      setErro(mensagemDeErro(erroRequisicao, "Erro ao gerar o recibo de aluguel."));
+    } finally {
+      setGerando(false);
+    }
+  };
+
+  return (
+    <form onSubmit={gerarEBaixar} className="p-6 space-y-4">
+      <p className="text-sm text-gray-500">
+        Gera o Recibo de Aluguel: comprova o valor recebido do locatário, a comissão retida e o valor
+        líquido repassado a este locador no mês escolhido.
+      </p>
+
+      <div>
+        <label htmlFor="recibo-imovel" className="block text-sm text-gray-700 mb-1">Imóvel</label>
+        <select id="recibo-imovel" value={imovelEscolhido} onChange={(e) => setImovelEscolhido(e.target.value)} className={classeCampo}>
+          <option value="">Selecione um imóvel...</option>
+          {imoveis.map((imovel) => (
+            <option key={imovel.id} value={String(imovel.id)}>{enderecoDoImovel(imovel)}</option>
+          ))}
+        </select>
+        {imoveis.length === 0 && (
+          <p className="text-xs text-gray-500 mt-1">Este locador não está vinculado a nenhum imóvel.</p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="recibo-mes" className="block text-sm text-gray-700 mb-1">Mês de referência</label>
+        <input
+          id="recibo-mes"
+          type="month"
+          value={competencia}
+          onChange={(e) => setCompetencia(e.target.value)}
+          className={classeCampo}
+        />
+      </div>
+
+      {erro && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {erro}
+        </div>
+      )}
+
+      <div className="pt-4 flex justify-end gap-3 border-t">
+        <Button variant="secondary" type="button" onClick={onClose} disabled={gerando}>
+          Cancelar
+        </Button>
+        <Button variant="primary" type="submit" disabled={gerando}>
+          {gerando ? "Gerando..." : "Gerar e baixar PDF"}
+        </Button>
+      </div>
+    </form>
+  );
+}
