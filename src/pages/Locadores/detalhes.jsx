@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, Home, Plus, FileText, Receipt } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, Home, Plus, FileText, Receipt, Pencil, Banknote } from 'lucide-react';
 import Sidebar from '../../components/Sidebar';
 import Header from '../../components/Header';
 import Button from '../../components/Button';
@@ -9,10 +9,14 @@ import FormularioLocador from '../../components/Formularios/FormularioLocador';
 import FormularioAtribuirImovel from '../../components/Formularios/FormularioAtribuirImovel';
 import ModalGerarInformeRendimentos from '../../components/Formularios/ModalGerarInformeRendimentos';
 import ModalGerarReciboAluguel from '../../components/Formularios/ModalGerarReciboAluguel';
+import ModalRegistrarRepasse from '../../components/Formularios/ModalRegistrarRepasse';
 import ModalContainer from '../../components/ModalContainer';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import { ITEM_DASHBOARD } from '../../utils/breadcrumbs';
 import { api } from '../../services/api';
+import { isAdmin } from '../../utils/auth';
+import { formatarData, formatarMoeda } from '../../utils/formatacao';
+import { listarRepasses, excluirRepasse } from '../../services/repasses';
 import {
   enderecoDoImovel,
   formatarPercentual,
@@ -35,7 +39,15 @@ export default function DetalhesLocador() {
   const [modalAtribuirAberto, setModalAtribuirAberto] = useState(false);
   const [modalInformeAberto, setModalInformeAberto] = useState(false);
   const [modalReciboAberto, setModalReciboAberto] = useState(false);
+  const [modalRepasseAberto, setModalRepasseAberto] = useState(false);
+  const [repasseEmEdicao, setRepasseEmEdicao] = useState(null);
   const [imoveis, setImoveis] = useState([]);
+
+  const [repasses, setRepasses] = useState([]);
+  const [carregandoRepasses, setCarregandoRepasses] = useState(true);
+  const [filtroImovelRepasse, setFiltroImovelRepasse] = useState('');
+  const [filtroDataInicio, setFiltroDataInicio] = useState('');
+  const [filtroDataFim, setFiltroDataFim] = useState('');
 
   const [nomeUsuario, setNomeUsuario] = useState("");
   const [menuAberto, setMenuAberto] = useState(() => {
@@ -79,6 +91,46 @@ export default function DetalhesLocador() {
   useEffect(() => {
     if (id) carregarImoveis();
   }, [id]);
+
+  // Repasses deste locador — refeita sempre que o locador ou os filtros (imóvel/período) mudam
+  const carregarRepasses = useCallback(() => {
+    return listarRepasses({
+      idLocador: id,
+      idImovel: filtroImovelRepasse || undefined,
+      dataInicio: filtroDataInicio || undefined,
+      dataFim: filtroDataFim || undefined,
+    })
+      .then((dados) => setRepasses(Array.isArray(dados) ? dados : []))
+      .catch((erro) => console.error('Erro ao carregar repasses:', erro))
+      .finally(() => setCarregandoRepasses(false));
+  }, [id, filtroImovelRepasse, filtroDataInicio, filtroDataFim]);
+
+  useEffect(() => {
+    if (id) carregarRepasses();
+  }, [id, carregarRepasses]);
+
+  const enderecoDoRepasse = (idImovel) => {
+    const imovel = imoveis.find((i) => i.id === idImovel);
+    return imovel ? enderecoDoImovel(imovel) : `Imóvel #${idImovel}`;
+  };
+
+  const excluirRegistroDeRepasse = async (repasse) => {
+    if (!window.confirm(`Excluir o repasse de ${formatarData(repasse.competencia)} (${formatarMoeda(repasse.valorRepassado)})?`)) return;
+
+    try {
+      await excluirRepasse(repasse.id);
+      carregarRepasses();
+    } catch (erro) {
+      console.error('Erro ao excluir repasse:', erro);
+      alert(mensagemDeErro(erro, 'Erro ao excluir o repasse.'));
+    }
+  };
+
+  // Fecha o modal de recibo e recarrega os repasses — o atalho pós-recibo pode ter criado um novo
+  const fecharModalRecibo = () => {
+    setModalReciboAberto(false);
+    carregarRepasses();
+  };
 
   const percentualDoLocador = (imovel) => {
     const vinculo = (imovel.propriedadeimovel || []).find((p) => String(p.idLocador) === String(id));
@@ -293,6 +345,118 @@ export default function DetalhesLocador() {
               </table>
             </div>
           </div>
+
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-8">
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+              <h2 className="text-lg font-semibold text-gray-900">Repasses</h2>
+              <Button variant="primary" icon={Banknote} onClick={() => setModalRepasseAberto(true)}>
+                Registrar repasse
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label htmlFor="repasse-filtro-imovel" className="block text-xs text-gray-600 mb-1">Imóvel</label>
+                <select
+                  id="repasse-filtro-imovel"
+                  value={filtroImovelRepasse}
+                  onChange={(e) => setFiltroImovelRepasse(e.target.value)}
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="">Todos os imóveis</option>
+                  {imoveis.map((imovel) => (
+                    <option key={imovel.id} value={String(imovel.id)}>{enderecoDoImovel(imovel)}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="repasse-filtro-de" className="block text-xs text-gray-600 mb-1">De</label>
+                <input
+                  id="repasse-filtro-de"
+                  type="date"
+                  value={filtroDataInicio}
+                  onChange={(e) => setFiltroDataInicio(e.target.value)}
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="repasse-filtro-ate" className="block text-xs text-gray-600 mb-1">Até</label>
+                <input
+                  id="repasse-filtro-ate"
+                  type="date"
+                  value={filtroDataFim}
+                  onChange={(e) => setFiltroDataFim(e.target.value)}
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+            </div>
+
+            {carregandoRepasses && <p className="text-gray-500">Carregando repasses...</p>}
+
+            {!carregandoRepasses && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-gray-500 uppercase bg-gray-50/50 border-b border-gray-100">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Imóvel</th>
+                      <th className="px-4 py-3 font-medium">Mês de referência</th>
+                      <th className="px-4 py-3 font-medium">Bruto</th>
+                      <th className="px-4 py-3 font-medium">Comissão</th>
+                      <th className="px-4 py-3 font-medium">Repassado</th>
+                      <th className="px-4 py-3 font-medium">Data do repasse</th>
+                      <th className="px-4 py-3 font-medium">Forma</th>
+                      {isAdmin() && <th className="px-4 py-3 font-medium text-right">Ações</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {repasses.length === 0 ? (
+                      <tr>
+                        <td colSpan={isAdmin() ? 8 : 7} className="px-4 py-4 text-gray-500 italic">
+                          Nenhum repasse registrado{filtroImovelRepasse || filtroDataInicio || filtroDataFim ? " para este filtro." : " ainda."}
+                        </td>
+                      </tr>
+                    ) : (
+                      repasses.map((repasse) => (
+                        <tr key={repasse.id} className="hover:bg-gray-50/50 transition-colors">
+                          <td className="px-4 py-4 text-gray-900">{enderecoDoRepasse(repasse.idImovel)}</td>
+                          <td className="px-4 py-4 text-gray-500">{formatarData(repasse.competencia)}</td>
+                          <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorAluguelBruto)}</td>
+                          <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorComissao)}</td>
+                          <td className="px-4 py-4 font-medium text-emerald-700">{formatarMoeda(repasse.valorRepassado)}</td>
+                          <td className="px-4 py-4 text-gray-500">{formatarData(repasse.dataRepasse)}</td>
+                          <td className="px-4 py-4 text-gray-500">{repasse.formaPagamento || "—"}</td>
+                          {isAdmin() && (
+                            <td className="px-4 py-4 text-right">
+                              <div className="flex justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setRepasseEmEdicao(repasse)}
+                                  title="Editar"
+                                  aria-label={`Editar repasse de ${formatarData(repasse.competencia)}`}
+                                  className="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-full transition-colors"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => excluirRegistroDeRepasse(repasse)}
+                                  title="Excluir"
+                                  aria-label={`Excluir repasse de ${formatarData(repasse.competencia)}`}
+                                  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </main>
       </div>
 
@@ -327,13 +491,43 @@ export default function DetalhesLocador() {
       )}
 
       {modalReciboAberto && (
-        <ModalContainer isOpen onClose={() => setModalReciboAberto(false)} title="Gerar Recibo de Aluguel">
+        <ModalContainer isOpen onClose={fecharModalRecibo} title="Gerar Recibo de Aluguel">
           <ModalGerarReciboAluguel
             locadorId={locador.id}
             locadorNome={nomeExibicao}
             locadorDocumento={documentoExibicao}
             imoveis={imoveis}
-            onClose={() => setModalReciboAberto(false)}
+            onClose={fecharModalRecibo}
+          />
+        </ModalContainer>
+      )}
+
+      {modalRepasseAberto && (
+        <ModalContainer isOpen onClose={() => setModalRepasseAberto(false)} title="Registrar repasse">
+          <ModalRegistrarRepasse
+            locadorId={locador.id}
+            imoveis={imoveis}
+            onClose={() => setModalRepasseAberto(false)}
+            onSuccess={() => {
+              setModalRepasseAberto(false);
+              carregarRepasses();
+            }}
+          />
+        </ModalContainer>
+      )}
+
+      {repasseEmEdicao && (
+        <ModalContainer isOpen onClose={() => setRepasseEmEdicao(null)} title="Editar repasse">
+          <ModalRegistrarRepasse
+            locadorId={locador.id}
+            imoveis={imoveis}
+            repasseId={repasseEmEdicao.id}
+            valoresIniciais={repasseEmEdicao}
+            onClose={() => setRepasseEmEdicao(null)}
+            onSuccess={() => {
+              setRepasseEmEdicao(null);
+              carregarRepasses();
+            }}
           />
         </ModalContainer>
       )}

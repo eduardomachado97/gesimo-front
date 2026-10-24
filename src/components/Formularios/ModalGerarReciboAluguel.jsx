@@ -6,6 +6,7 @@ import { buscarContaBancariaPadrao } from "../../services/contaBancaria";
 import { baixarBlob } from "../../utils/download";
 import { mensagemDeErro } from "../../utils/erros";
 import { nomeDoLocatario, documentoDoLocatario, enderecoDoImovel } from "../../utils/posse";
+import ModalRegistrarRepasse from "./ModalRegistrarRepasse";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white";
 
@@ -19,6 +20,10 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
   const [competencia, setCompetencia] = useState(new Date().toISOString().slice(0, 7));
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState(null);
+  // Depois do download, se o mês não estiver pendente, oferece registrar o repasse na hora — os valores
+  // já calculados pela prévia ficam guardados aqui para pré-preencher ModalRegistrarRepasse.
+  const [reciboGerado, setReciboGerado] = useState(null); // previa da API, só quando repasse.pendente === false
+  const [registrandoRepasse, setRegistrandoRepasse] = useState(false);
 
   // nomeLocador/documentoLocador já vêm prontos da tela do locador (que sempre os fornece)
   const nomeLocador = locadorNome;
@@ -63,7 +68,12 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
       });
 
       baixarBlob(blob, nomeArquivo);
-      onClose();
+
+      if (!previa.repasse.pendente) {
+        setReciboGerado(previa);
+      } else {
+        onClose();
+      }
     } catch (erroRequisicao) {
       console.error("Erro ao gerar o recibo de aluguel:", erroRequisicao);
       setErro(mensagemDeErro(erroRequisicao, "Erro ao gerar o recibo de aluguel."));
@@ -71,6 +81,44 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
       setGerando(false);
     }
   };
+
+  if (registrandoRepasse) {
+    return (
+      <ModalRegistrarRepasse
+        locadorId={locadorId}
+        imoveis={imoveis}
+        valoresIniciais={{
+          idImovel: reciboGerado.idImovel,
+          idContrato: reciboGerado.contrato?.id,
+          competencia: reciboGerado.competencia,
+          valorAluguelBruto: reciboGerado.repasse.valorBruto,
+          valorComissao: reciboGerado.repasse.valorComissao,
+          valorRepassado: reciboGerado.repasse.valorLiquido,
+        }}
+        onClose={onClose}
+        onSuccess={onClose}
+      />
+    );
+  }
+
+  if (reciboGerado) {
+    return (
+      <div className="p-6 space-y-4">
+        <p className="text-sm text-gray-700">
+          Recibo de Aluguel gerado e baixado com sucesso. Gostaria de registrar este repasse agora?
+        </p>
+
+        <div className="pt-4 flex justify-end gap-3 border-t">
+          <Button variant="secondary" type="button" onClick={onClose}>
+            Não, fechar
+          </Button>
+          <Button variant="primary" type="button" onClick={() => setRegistrandoRepasse(true)}>
+            Registrar repasse
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={gerarEBaixar} className="p-6 space-y-4">
