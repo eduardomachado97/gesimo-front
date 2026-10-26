@@ -8,6 +8,7 @@ import Badge from '../../components/Badge';
 import FormularioLocatario from '../../components/Formularios/FormularioLocatario';
 import FormularioVincularImovel from '../../components/Formularios/FormularioVincularImovel';
 import ModalGerarMemoriaCalculo from '../../components/Formularios/ModalGerarMemoriaCalculo';
+import ModalGerarReciboAluguelLocatario from '../../components/Formularios/ModalGerarReciboAluguelLocatario';
 import ModalContainer from '../../components/ModalContainer';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import { ITEM_DASHBOARD } from '../../utils/breadcrumbs';
@@ -25,6 +26,7 @@ export default function DetalhesLocatario() {
   const [modalEdicaoAberto, setModalEdicaoAberto] = useState(isEditInit);
   const [modalVincularAberto, setModalVincularAberto] = useState(false);
   const [modalMemoriaAberto, setModalMemoriaAberto] = useState(false);
+  const [modalReciboAberto, setModalReciboAberto] = useState(false);
   const [contratos, setContratos] = useState([]);
 
   const [nomeUsuario, setNomeUsuario] = useState("");
@@ -159,8 +161,7 @@ export default function DetalhesLocatario() {
                 </div>
               </div>
               <div className="flex flex-wrap justify-end gap-3">
-                {/* Recibo de aluguel: ainda não implementado */}
-                <Button variant="outline" icon={Receipt}>Gerar Recibo de Aluguel</Button>
+                <Button variant="outline" icon={Receipt} onClick={() => setModalReciboAberto(true)}>Gerar Recibo de Aluguel</Button>
                 <span title={contratosAtivos.length === 0 ? "Este locatário não tem um contrato ativo." : ""}>
                   <Button
                     variant="outline"
@@ -281,6 +282,18 @@ export default function DetalhesLocatario() {
           <ModalGerarMemoriaCalculo
             imovelId={contratosAtivos[0].idImovel}
             onClose={() => setModalMemoriaAberto(false)}
+          />
+        </ModalContainer>
+      )}
+
+      {modalReciboAberto && (
+        <ModalContainer isOpen onClose={() => setModalReciboAberto(false)} title="Gerar Recibo de Aluguel">
+          <ModalGerarReciboAluguelLocatario
+            locatarioId={locatario.id}
+            locatarioNome={nomeExibicao}
+            locatarioDocumento={docExibicao}
+            contratosAtivos={contratosAtivos}
+            onClose={() => setModalReciboAberto(false)}
           />
         </ModalContainer>
       )}
