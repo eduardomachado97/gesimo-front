@@ -33,8 +33,12 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
     { icon: Landmark, label: "Contas Bancárias", path: "/contas-bancarias" },
     // "desktopOnly": só aparece dentro do executável (window.gesimoDesktop, exposto pelo preload.js
     // do gesimo-desktop) — no navegador/nuvem a opção nem existe, pois a feature é nativa do app.
+    // Além disso, só no modo servidor (window.gesimoModo) — é onde o dado de verdade mora; o modo
+    // cliente (pai/mãe acessando pela rede) não tem banco local nenhum pra fazer backup.
     { icon: DownloadCloud, label: "Backup", path: "/backup", adminOnly: true, desktopOnly: true },
-  ].filter((link) => !link.adminOnly || isAdmin()).filter((link) => !link.desktopOnly || window.gesimoDesktop);
+  ]
+    .filter((link) => !link.adminOnly || isAdmin())
+    .filter((link) => !link.desktopOnly || (window.gesimoDesktop && window.gesimoModo === "servidor"));
 
   return (
     <aside

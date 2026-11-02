@@ -32,6 +32,17 @@ export default function Backup() {
     );
   }
 
+  if (window.gesimoModo !== "servidor") {
+    return (
+      <LayoutPagina titulo="Backup" trilha={[ITEM_DASHBOARD, { label: "Backup" }]}>
+        <p className="text-gray-600">
+          Esta instalação é um cliente, conectado ao computador servidor pela rede — o backup é
+          feito a partir de lá, onde os dados realmente ficam armazenados.
+        </p>
+      </LayoutPagina>
+    );
+  }
+
   async function handleGerarBackup() {
     setCarregando(true);
     setMensagem(null);
