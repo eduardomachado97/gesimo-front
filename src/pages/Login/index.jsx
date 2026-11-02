@@ -5,7 +5,7 @@ import { Eye, EyeOff } from "lucide-react"; // Ícones minimalistas para a senha
 import { api } from "../../services/api";
 import { sincronizarSessao } from "../../utils/auth";
 import estilos from "./login.module.css";
-import logo from "../../assets/logo.png";
+import logo from "../../assets/logo-estilo-imoveis.jpg";
 
 export default function Login() {
   const navegar = useNavigate();
@@ -81,7 +81,7 @@ export default function Login() {
       <div className="w-1/2 h-full flex flex-col justify-center items-center">
         <div className="w-full max-w-md px-8">
           <div className="flex flex-col items-center mb-10">
-            <img src={logo} alt="Logo Gesimo" className="w-32 mb-6" />
+            <img src={logo} alt="Estilo Imóveis" className="w-40 mb-6" />
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
               Bem-vindo de volta
             </h1>
