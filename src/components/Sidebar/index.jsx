@@ -1,5 +1,5 @@
 import React from "react";
-import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings, Landmark, FileSpreadsheet } from "lucide-react";
+import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings, Landmark, FileSpreadsheet, DownloadCloud } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { isAdmin } from "../../utils/auth";
 
@@ -31,7 +31,10 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
     { icon: Percent, label: "Índices e Tabelas IRRF", path: "/irrf" },
     { icon: Settings, label: "Gerenciar Índices e IRRF", path: "/irrf/gerenciar", adminOnly: true },
     { icon: Landmark, label: "Contas Bancárias", path: "/contas-bancarias" },
-  ].filter((link) => !link.adminOnly || isAdmin());
+    // "desktopOnly": só aparece dentro do executável (window.gesimoDesktop, exposto pelo preload.js
+    // do gesimo-desktop) — no navegador/nuvem a opção nem existe, pois a feature é nativa do app.
+    { icon: DownloadCloud, label: "Backup", path: "/backup", adminOnly: true, desktopOnly: true },
+  ].filter((link) => !link.adminOnly || isAdmin()).filter((link) => !link.desktopOnly || window.gesimoDesktop);
 
   return (
     <aside

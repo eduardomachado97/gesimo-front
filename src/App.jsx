@@ -14,6 +14,7 @@ import Irrf from './pages/Irrf';
 import GerenciarIrrf from './pages/Irrf/gerenciar';
 import ContasBancarias from './pages/ContasBancarias';
 import MemoriasCalculo from './pages/MemoriasCalculo';
+import Backup from './pages/Backup';
 import ProtectedRoute from './components/ProtectedRoute';
 
 export default function App() {
@@ -54,6 +55,9 @@ export default function App() {
 
         {/* <!-- Consulta geral das memórias de cálculo já geradas --> */}
         <Route path="/memorias-calculo" element={<ProtectedRoute><MemoriasCalculo /></ProtectedRoute>} />
+
+        {/* <!-- Backup/restauração: só existe de verdade dentro do executável desktop --> */}
+        <Route path="/backup" element={<ProtectedRoute role="ADMIN"><Backup /></ProtectedRoute>} />
       </Routes>
     </BrowserRouter>
   );
