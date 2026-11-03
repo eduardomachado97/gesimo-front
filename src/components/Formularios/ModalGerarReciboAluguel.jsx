@@ -8,7 +8,7 @@ import { mensagemDeErro } from "../../utils/erros";
 import { nomeDoLocatario, documentoDoLocatario, enderecoDoImovel } from "../../utils/posse";
 import ModalRegistrarRepasse from "./ModalRegistrarRepasse";
 
-const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white";
+const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
 // Modal da tela do Locador: escolhe QUAL imóvel (se o locador tiver mais de um) e o mês de referência,
 // e gera o Recibo de Aluguel — comprovante de que o corretor recebeu o aluguel do locatário e está

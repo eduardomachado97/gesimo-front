@@ -16,7 +16,7 @@ export default function Button({
   
   // Dicionário de variantes com cores e comportamentos específicos
   const variants = {
-    primary: "bg-blue-600 hover:bg-blue-700 text-white shadow-sm focus:ring-blue-600",
+    primary: "bg-brand-600 hover:bg-brand-700 text-white shadow-sm focus:ring-brand-600",
     secondary: "bg-gray-100 hover:bg-gray-200 text-gray-800 focus:ring-gray-200",
     outline: "border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 shadow-sm focus:ring-gray-200",
     danger: "bg-red-50 hover:bg-red-100 text-red-700 focus:ring-red-100",

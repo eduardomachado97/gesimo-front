@@ -88,7 +88,7 @@ export default function MemoriasCalculo() {
               value={mes}
               onChange={(e) => setMes(e.target.value)}
               disabled={verTodosOsMeses}
-              className="p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-gray-50 disabled:text-gray-400"
+              className="p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none disabled:bg-gray-50 disabled:text-gray-400"
             />
           </div>
 
@@ -98,7 +98,7 @@ export default function MemoriasCalculo() {
               id="memorias-imovel"
               value={idImovel}
               onChange={(e) => setIdImovel(e.target.value)}
-              className="p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none min-w-[220px]"
+              className="p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none min-w-[220px]"
             >
               <option value="">Todos os imóveis</option>
               {imoveis.map((imovel) => (
@@ -158,7 +158,7 @@ export default function MemoriasCalculo() {
                       <td className="px-4 py-4">
                         <Link
                           to={`/imoveis/${memoria.idImovel}`}
-                          className="text-blue-600 hover:text-blue-800 font-medium"
+                          className="text-brand-600 hover:text-brand-800 font-medium"
                         >
                           {memoria.imovelEndereco}
                         </Link>
@@ -177,7 +177,7 @@ export default function MemoriasCalculo() {
                         <button
                           onClick={() => baixarExcel(memoria)}
                           disabled={baixandoId === memoria.id}
-                          className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 font-medium text-xs disabled:opacity-50"
+                          className="inline-flex items-center gap-1 text-brand-600 hover:text-brand-800 font-medium text-xs disabled:opacity-50"
                         >
                           <Download size={14} />
                           {baixandoId === memoria.id ? "Baixando..." : "Baixar Excel"}

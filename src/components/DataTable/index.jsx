@@ -55,7 +55,7 @@ export default function DataTable({
               onKeyDown={(e) => {
                 if (e.key === "Escape" && valorBusca) alterarBusca("");
               }}
-              className="w-full pl-10 pr-9 py-2 border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all placeholder:text-gray-400"
+              className="w-full pl-10 pr-9 py-2 border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all placeholder:text-gray-400"
             />
             {valorBusca && (
               <button

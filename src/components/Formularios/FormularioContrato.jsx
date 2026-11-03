@@ -78,7 +78,7 @@ const BuscadorPessoa = ({ label, placeholder, endpoint, obterNome, onSelecionar 
           onFocus={() => setFoco(true)}
           onBlur={() => setTimeout(() => setFoco(false), 200)} // Delay para dar tempo de clicar na lista
           placeholder={placeholder}
-          className="w-full p-2 pl-9 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+          className="w-full p-2 pl-9 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
         />
         <Search size={16} className="absolute left-3 top-3 text-gray-400" />
       </div>
@@ -90,7 +90,7 @@ const BuscadorPessoa = ({ label, placeholder, endpoint, obterNome, onSelecionar 
             <li
               key={pessoa.id}
               onClick={() => handleSelecionar(pessoa)}
-              className="p-2 hover:bg-blue-50 cursor-pointer text-sm text-gray-700 border-b border-gray-50 last:border-0"
+              className="p-2 hover:bg-brand-50 cursor-pointer text-sm text-gray-700 border-b border-gray-50 last:border-0"
             >
               {obterNome(pessoa)}{" "}
               <span className="text-gray-400 text-xs ml-2">
@@ -283,7 +283,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
           onChange={handleChange}
           required
           placeholder="Ex: Contrato Rua Buenos Aires, 113"
-          className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+          className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
         />
       </div>
 
@@ -319,7 +319,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
                   value={formData.idLocador}
                   onChange={handleChange}
                   required
-                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
                 >
                   <option value="">Selecione um proprietário...</option>
                   {proprietarios.map((p) => (
@@ -374,7 +374,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
             value={formData.dataInicio}
             onChange={handleChange}
             required
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
           />
         </div>
 
@@ -387,7 +387,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
             name="dataFim"
             value={formData.dataFim}
             onChange={handleChange}
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
           />
         </div>
 
@@ -400,7 +400,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
             name="dataReajuste"
             value={formData.dataReajuste}
             onChange={handleChange}
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
           />
         </div>
 
@@ -415,7 +415,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
             value={formData.valorAluguel}
             onChange={handleChange}
             required
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
           />
         </div>
 
@@ -443,7 +443,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
             type="file"
             accept=".pdf"
             onChange={handleFileChange}
-            className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+            className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100"
           />
         </div>
       )}

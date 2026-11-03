@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { api } from "../../services/api";
 import estilos from "./cadastro.module.css";
-import logo from "../../assets/logo.png";
+import logo from "../../assets/logo-estilo-imoveis.jpg";
 
 export default function Cadastro() {
   const navegar = useNavigate();
@@ -101,7 +101,7 @@ export default function Cadastro() {
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
                 required
-                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition-all"
               />
             </div>
 
@@ -117,7 +117,7 @@ export default function Cadastro() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition-all"
               />
             </div>
 
@@ -131,7 +131,7 @@ export default function Cadastro() {
                 value={idRole}
                 onChange={(e) => setIdRole(e.target.value)}
                 required
-                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all bg-white"
+                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition-all bg-white"
               >
                 <option value="1">ADMIN</option>
                 <option value="2">USER</option>
@@ -151,7 +151,7 @@ export default function Cadastro() {
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all pr-12"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition-all pr-12"
                 />
                 <button
                   type="button"
@@ -180,7 +180,7 @@ export default function Cadastro() {
                   value={confirmarSenha}
                   onChange={(e) => setConfirmarSenha(e.target.value)}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all pr-12"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition-all pr-12"
                 />
                 <button
                   type="button"
@@ -209,7 +209,7 @@ export default function Cadastro() {
             <button
               type="submit"
               disabled={carregando}
-              className={`w-full bg-blue-600 text-white font-medium py-3 rounded-md hover:bg-blue-700 disabled:bg-blue-400 mt-2 ${estilos.botaoEntrar}`}
+              className={`w-full bg-brand-600 text-white font-medium py-3 rounded-md hover:bg-brand-700 disabled:bg-brand-400 mt-2 ${estilos.botaoEntrar}`}
             >
               {carregando ? "Cadastrando..." : "Cadastrar"}
             </button>
@@ -219,7 +219,7 @@ export default function Cadastro() {
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
               Já tem uma conta?{" "}
-              <Link to="/" className="text-blue-600 font-medium hover:underline">
+              <Link to="/" className="text-brand-600 font-medium hover:underline">
                 Faça login
               </Link>
             </p>

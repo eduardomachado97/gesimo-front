@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom"; // Ferramenta para mudar de página
 import { Eye, EyeOff } from "lucide-react"; // Ícones minimalistas para a senha
 import { api } from "../../services/api";
-import { sincronizarSessao } from "../../utils/auth";
+import { setAccessToken } from "../../utils/auth";
 import estilos from "./login.module.css";
 import logo from "../../assets/logo-estilo-imoveis.jpg";
 
@@ -20,6 +20,10 @@ export default function Login() {
   // Estado para controlar se a senha está visível ou oculta
   const [mostrarSenha, setMostrarSenha] = useState(false);
 
+  // Controla se o backend deve emitir um refresh token de 15 dias (cookie httpOnly) além do access
+  // token normal — sem marcar, a sessão termina no fim do access token de vida curta, como antes.
+  const [manterConectado, setManterConectado] = useState(false);
+
   // Função disparada ao clicar no botão Entrar
   const realizarLogin = async (evento) => {
     evento.preventDefault();
@@ -32,6 +36,7 @@ export default function Login() {
       const resposta = await api.post("/auth/login", {
         email: email,
         senha: senha,
+        manterConectado: manterConectado,
       });
 
       console.log("DADOS RECEBIDOS DO BACKEND:", resposta.data);
@@ -39,18 +44,16 @@ export default function Login() {
       const token = resposta.data.token || resposta.data.accessToken || resposta.data.access_token;
 
       if (token) {
-        // Salva o token no navegador para manter o usuário logado
-        localStorage.setItem("@gesimo:token", token);
-
-        // NOVO: Tentamos pegar o nome do usuário do payload do backend. 
+        // NOVO: Tentamos pegar o nome do usuário do payload do backend.
         const nomeUsuario = resposta.data.user?.nome || resposta.data.nome || 'Usuário';
         const roleUsuario = resposta.data.user?.role || resposta.data.role || 'USER';
-        
+
         localStorage.setItem('@gesimo:nome', nomeUsuario);
         localStorage.setItem('@gesimo:role', roleUsuario);
 
-        // O login só devolve o token: nome e papel reais vêm do payload do JWT e prevalecem sobre os padrões acima
-        sincronizarSessao();
+        // Guarda o access token só em memória (nunca em localStorage) e sobrescreve nome/papel acima
+        // com os valores reais do payload do token, que prevalecem sobre os padrões.
+        setAccessToken(token);
 
         // Autoriza e redireciona para o Dashboard
         navegar("/dashboard");
@@ -104,7 +107,7 @@ export default function Login() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+                className="px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition-all"
               />
             </div>
 
@@ -126,7 +129,7 @@ export default function Login() {
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all pr-12"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition-all pr-12"
                 />
                 {/* Botão de revelar a senha posicionado de forma absoluta dentro do input */}
                 <button
@@ -145,7 +148,9 @@ export default function Login() {
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-600"
+                  checked={manterConectado}
+                  onChange={(e) => setManterConectado(e.target.checked)}
+                  className="w-4 h-4 text-brand-600 rounded border-gray-300 focus:ring-brand-600"
                 />
                 <span className="text-sm text-gray-700">
                   Manter-se conectado
@@ -153,7 +158,7 @@ export default function Login() {
               </label>
               <button
                 type="button"
-                className="text-sm text-blue-600 hover:underline"
+                className="text-sm text-brand-600 hover:underline"
               >
                 Esqueceu sua senha?
               </button>
@@ -170,7 +175,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={carregando}
-              className={`w-full bg-blue-600 text-white font-medium py-3 rounded-md hover:bg-blue-700 disabled:bg-blue-400 ${estilos.botaoEntrar}`}
+              className={`w-full bg-brand-600 text-white font-medium py-3 rounded-md hover:bg-brand-700 disabled:bg-brand-400 ${estilos.botaoEntrar}`}
             >
               {carregando ? "Validando..." : "Entrar"}
             </button>
@@ -179,7 +184,7 @@ export default function Login() {
             <div className="mt-4 text-center">
               <p className="text-sm text-gray-600">
                 Ainda não tem uma conta?{" "}
-                <Link to="/cadastro" className="text-blue-600 font-medium hover:underline">
+                <Link to="/cadastro" className="text-brand-600 font-medium hover:underline">
                   Cadastre-se
                 </Link>
               </p>

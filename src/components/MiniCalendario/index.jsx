@@ -102,7 +102,7 @@ export default function MiniCalendario({ agendamentos = [] }) {
                 w-7 h-7 flex items-center justify-center rounded-full text-sm transition-all
                 ${!pertenceAoMes ? 'text-gray-600' : 'text-gray-300'}
                 ${pertenceAoMes && !isSelecionado ? 'hover:bg-white/10 hover:text-white' : ''}
-                ${isSelecionado ? 'bg-blue-600 text-white font-semibold shadow-md shadow-blue-900/50' : ''}
+                ${isSelecionado ? 'bg-brand-600 text-white font-semibold shadow-md shadow-brand-900/50' : ''}
               `}>
                 {format(dia, 'd')}
               </div>

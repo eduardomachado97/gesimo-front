@@ -155,7 +155,7 @@ export default function ContasBancarias() {
                           onClick={() => setModal({ conta })}
                           title="Editar"
                           aria-label={`Editar ${conta.descricao}`}
-                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-full transition-colors"
+                          className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
                         >
                           <Pencil size={16} />
                         </button>

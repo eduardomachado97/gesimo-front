@@ -50,7 +50,7 @@ export default function FormularioLiquidarDespesa({ despesa, onClose, onSuccess 
           type="file"
           accept=".pdf,image/*"
           onChange={(e) => setArquivo(e.target.files?.[0] || null)}
-          className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+          className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100"
         />
         <p className="text-xs text-gray-500 mt-1">
           Recomendado, mas não obrigatório. Sem comprovante, a despesa fica marcada como paga com um alerta de pendência.
@@ -64,7 +64,7 @@ export default function FormularioLiquidarDespesa({ despesa, onClose, onSuccess 
           value={dataPagamento}
           onChange={(e) => setDataPagamento(e.target.value)}
           required
-          className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+          className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
         />
       </div>
 

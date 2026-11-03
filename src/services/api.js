@@ -1,9 +1,14 @@
 import axios from 'axios';
 import axiosRetry, { exponentialDelay, isNetworkOrIdempotentRequestError } from 'axios-retry';
+import { getAccessToken, setAccessToken, limparSessao } from '../utils/auth';
 
+// Em build de produção (Docker/nginx), VITE_API_URL é definida em tempo de BUILD (o Vite embute essa
+// variável no JS estático — não dá para trocá-la depois, em runtime, como se faria com uma env comum
+// de um processo Node). Sem ela definida, cai no endereço do gateway em desenvolvimento local.
 export const api = axios.create({
-  baseURL: 'http://localhost:4000',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:4000',
   timeout: 20000, // rotas de PDF/Excel (recibos, memória de cálculo) são as mais lentas do sistema
+  withCredentials: true, // necessário para o cookie httpOnly do refresh token viajar com a requisição
 });
 
 // Um "código de rastreio" curto por requisição — não é um UUID formal (evita depender de
@@ -14,8 +19,7 @@ function gerarIdDeRastreio() {
 }
 
 api.interceptors.request.use((config) => {
-  // Pegando a chave exata!
-  const token = localStorage.getItem('@gesimo:token');
+  const token = getAccessToken();
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -24,11 +28,35 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Troca o refresh token do cookie httpOnly por um novo access token (com rotação: o gateway já devolve
+// um novo cookie de refresh também). Usada tanto no bootstrap do app (App.jsx/ProtectedRoute, para
+// sobreviver a um reload de página) quanto no interceptor de resposta abaixo (quando o access token
+// expira no meio do uso). Sem sessão de 15 dias ativa (cookie ausente/expirado/revogado), rejeita.
+export async function renovarSessao() {
+  const { data } = await api.post('/auth/refresh');
+  setAccessToken(data.access_token);
+  return data.access_token;
+}
+
+// Revoga a sessão de 15 dias no auth-api e limpa o estado local. Nunca lança: mesmo que o backend
+// esteja fora do ar, o usuário sempre consegue "sair" do ponto de vista do navegador.
+export async function encerrarSessao() {
+  try {
+    await api.post('/auth/logout');
+  } catch (erro) {
+    console.warn('[API] falha ao revogar a sessão no servidor durante logout', erro?.message);
+  } finally {
+    limparSessao();
+  }
+}
+
 // Só loga (nunca altera/engole o erro) — todo try/catch e mensagemDeErro() já existentes no resto do
-// front continuam recebendo o mesmo objeto de erro de sempre.
+// front continuam recebendo o mesmo objeto de erro de sempre. A única exceção é um 401 por access
+// token expirado: ali tentamos renovar a sessão sozinhos e refazer a requisição original, de forma
+// transparente para quem chamou.
 api.interceptors.response.use(
   (resposta) => resposta,
-  (erro) => {
+  async (erro) => {
     const idRastreio = erro?.response?.headers?.['x-request-id'] || erro?.config?.headers?.['X-Request-Id'];
     console.error('[API] requisição falhou', {
       idRastreio,
@@ -38,6 +66,34 @@ api.interceptors.response.use(
       mensagemBackend: erro?.response?.data?.message,
       erro: erro?.message,
     });
+
+    const requisicaoOriginal = erro?.config;
+    const foiUm401 = erro?.response?.status === 401;
+    const naoFoiATentativaDeRenovacao = requisicaoOriginal?.url !== '/auth/refresh';
+    const aindaNaoTentouRenovarEssaRequisicao = requisicaoOriginal && !requisicaoOriginal._tentouRenovarSessao;
+
+    if (foiUm401 && naoFoiATentativaDeRenovacao && aindaNaoTentouRenovarEssaRequisicao) {
+      requisicaoOriginal._tentouRenovarSessao = true;
+      try {
+        const novoToken = await renovarSessao();
+        requisicaoOriginal.headers.Authorization = `Bearer ${novoToken}`;
+        return api(requisicaoOriginal);
+      } catch {
+        // Sessão de 15 dias também expirou/foi revogada — não há como renovar; encerra de vez.
+        limparSessao();
+        // Dentro do Electron (HashRouter, ver App.jsx) o app roda via file:// — "href = '/'" sairia
+        // do documento carregado e tentaria abrir a raiz do disco (mesma classe de tela em branco
+        // do bug do base path do Vite). Só muda o hash, que é o que o HashRouter escuta pra navegar
+        // de volta ao login, sem navegar pra fora do arquivo carregado.
+        if (window.gesimoDesktop) {
+          window.location.hash = '/';
+        } else {
+          window.location.href = '/';
+        }
+        return Promise.reject(erro);
+      }
+    }
+
     return Promise.reject(erro);
   },
 );

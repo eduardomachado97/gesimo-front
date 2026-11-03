@@ -7,7 +7,7 @@ import { formatarMoeda, numeroParaCampo, paraNumero } from "../../utils/formatac
 import { mensagemDeErro } from "../../utils/erros";
 import { enderecoDoImovel } from "../../utils/posse";
 
-const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white";
+const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
 // Registra (ou edita) um repasse (locador recebeu o valor líquido do aluguel de um mês). Três modos:
 // - "valoresIniciais" informado, sem "repasseId" (atalho pós-Recibo de Aluguel): imóvel/mês/valores já

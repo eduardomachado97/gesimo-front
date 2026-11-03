@@ -8,7 +8,7 @@ import { baixarBlob } from "../../utils/download";
 import { mensagemDeErro } from "../../utils/erros";
 import { nomeDoLocador, documentoDoLocador, nomeDoLocatario, documentoDoLocatario, enderecoDoImovel } from "../../utils/posse";
 
-const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white";
+const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
 const anosDisponiveis = () => {
   const atual = new Date().getFullYear();

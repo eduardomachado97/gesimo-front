@@ -16,7 +16,7 @@ export default function CampoDecimal({ value, onChange, prefixo, sufixo, classNa
         onChange={(e) => {
           if (APENAS_DECIMAL.test(e.target.value)) onChange(e.target.value);
         }}
-        className={`w-full py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-gray-50 disabled:text-gray-400 ${
+        className={`w-full py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none disabled:bg-gray-50 disabled:text-gray-400 ${
           prefixo ? "pl-9" : "pl-3"
         } ${sufixo ? "pr-8" : "pr-3"} ${className}`}
         {...resto}

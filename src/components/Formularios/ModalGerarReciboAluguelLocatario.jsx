@@ -5,7 +5,7 @@ import { baixarBlob } from "../../utils/download";
 import { mensagemDeErro } from "../../utils/erros";
 import { enderecoDoImovel } from "../../utils/posse";
 
-const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white";
+const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
 // Modal da tela do Locatário: escolhe QUAL imóvel (entre os contratos ativos dele, se houver mais de
 // um) e o mês de referência, e gera o Recibo de Aluguel — comprovante de que ELE quitou o aluguel

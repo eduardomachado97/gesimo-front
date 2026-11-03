@@ -92,9 +92,9 @@ export default function Calendario({ view = 'week', agendamentos = [] }) {
                     {/* Bloco de Agendamento */}
                     <div className="flex flex-col gap-1 w-full h-full relative z-10">
                       {eventosDaHora.map((evt, idx) => (
-                        <div key={idx} className="bg-blue-50 border-l-2 border-blue-500 text-blue-700 text-[10px] sm:text-xs p-1 rounded">
+                        <div key={idx} className="bg-brand-50 border-l-2 border-brand-500 text-brand-700 text-[10px] sm:text-xs p-1 rounded">
                           <p className="font-bold truncate" title={evt.tipo}>{evt.tipo || 'Agendamento'}</p>
-                          <p className="truncate text-blue-600" title={evt.status}>{evt.status || 'PENDENTE'}</p>
+                          <p className="truncate text-brand-600" title={evt.status}>{evt.status || 'PENDENTE'}</p>
                         </div>
                       ))}
                     </div>

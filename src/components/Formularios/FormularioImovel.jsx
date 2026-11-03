@@ -28,7 +28,7 @@ const InputGroup = ({
       onChange={onChange}
       required={required}
       disabled={disabled}
-      className={`px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+      className={`px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-colors ${
         disabled ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-white"
       }`}
       {...props}
@@ -47,7 +47,7 @@ const SelectGroup = ({ label, name, required, value, onChange, options }) => (
       value={value}
       onChange={onChange}
       required={required}
-      className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+      className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white"
     >
       <option value="" disabled>
         Selecione...

@@ -48,7 +48,7 @@ export default function FormularioAtribuirImovel({ locador, idsImoveisVinculados
           value={imovelId}
           onChange={(e) => setImovelId(e.target.value)}
           disabled={carregando}
-          className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm"
+          className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white text-sm"
         >
           <option value="">
             {carregando ? "Carregando imóveis..." : "Selecione um imóvel cadastrado..."}

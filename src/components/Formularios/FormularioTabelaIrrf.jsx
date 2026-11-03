@@ -8,7 +8,7 @@ import { mensagemDeErro } from "../../utils/erros";
 import { faixaVazia, formParaPayload, limiteInferior, resumoIsencao, validarForm } from "../../utils/irrf";
 
 const classeInput =
-  "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none";
+  "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
 
 // Cria (sem "tabelaId") ou edita ("tabelaId") uma versão da tabela IRRF.
 // Só o limite "Até" de cada faixa é informado; o "De" é calculado (= "Até" anterior + R$ 0,01) para que
@@ -195,7 +195,7 @@ export default function FormularioTabelaIrrf({ formInicial, tabelaId, aviso, onC
           <button
             type="button"
             onClick={adicionarFaixa}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-800 transition-colors"
           >
             <Plus size={16} /> Adicionar faixa
           </button>

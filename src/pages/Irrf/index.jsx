@@ -43,12 +43,12 @@ export default function Irrf() {
               key={aba.id}
               onClick={() => setAbaAtiva(aba.id)}
               className={`pb-4 text-sm font-medium transition-colors relative
-                ${abaAtiva === aba.id ? "text-blue-600" : "text-gray-500 hover:text-gray-800"}
+                ${abaAtiva === aba.id ? "text-brand-600" : "text-gray-500 hover:text-gray-800"}
               `}
             >
               {aba.label}
               {abaAtiva === aba.id && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-t-full"></span>
+                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-600 rounded-t-full"></span>
               )}
             </button>
           ))}
@@ -103,7 +103,7 @@ function AbaTabelaIrrf({ irParaGerenciar, admin }) {
             id="irrf-versao"
             value={selecionada?.id ?? ""}
             onChange={(e) => setEscolhidaId(Number(e.target.value))}
-            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"
           >
             {!selecionada && <option value="">Selecione uma versão...</option>}
             {tabelas.map((tabela) => (
@@ -162,7 +162,7 @@ function AbaIndices({ irParaGerenciar }) {
             id="indice-tipo-consulta"
             value={tipo}
             onChange={(e) => setTipo(e.target.value)}
-            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"
           >
             <option value="IGPM">IGP-M</option>
             <option value="IPCA">IPCA</option>

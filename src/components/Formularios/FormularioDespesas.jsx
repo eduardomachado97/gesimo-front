@@ -7,7 +7,7 @@ import { formatarData, formatarMoeda, numeroParaCampo, paraNumero } from "../../
 import CampoDecimal from "../CampoDecimal";
 import Button from "../Button";
 
-const classeCampo = "w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none";
+const classeCampo = "w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none";
 
 // Converte o resultado de dividirEmParcelas (números/Date, só uma sugestão) no formato que os campos
 // editáveis do formulário usam (texto em pt-BR, data em "AAAA-MM-DD") — o usuário ajusta a partir daqui.
@@ -329,7 +329,7 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
                   value={parcela.dataVencimento}
                   onChange={(e) => atualizarParcela(indice, { dataVencimento: e.target.value })}
                   aria-label={`Vencimento da parcela ${parcela.numero}`}
-                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
             ))}
@@ -352,7 +352,7 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
               type="file"
               accept=".pdf,image/*"
               onChange={handleFileChange}
-              className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100"
             />
           </div>
 

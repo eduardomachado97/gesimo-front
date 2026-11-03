@@ -407,12 +407,12 @@ export default function DetalhesImovel() {
                   key={aba.id}
                   onClick={() => setAbaAtiva(aba.id)}
                   className={`pb-4 text-sm font-medium transition-colors relative
-                    ${abaAtiva === aba.id ? "text-blue-600" : "text-gray-500 hover:text-gray-800"}
+                    ${abaAtiva === aba.id ? "text-brand-600" : "text-gray-500 hover:text-gray-800"}
                   `}
                 >
                   {aba.label}
                   {abaAtiva === aba.id && (
-                    <span className="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-t-full"></span>
+                    <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-600 rounded-t-full"></span>
                   )}
                 </button>
               ))}
@@ -452,7 +452,7 @@ export default function DetalhesImovel() {
                           <td className="px-4 py-3">
                             <button
                               onClick={() => navigate(`/locadores/${p.idLocador}`)}
-                              className="text-blue-600 hover:text-blue-800 font-medium"
+                              className="text-brand-600 hover:text-brand-800 font-medium"
                             >
                               {nomeLocador(p.idLocador)}
                             </button>
@@ -510,7 +510,7 @@ export default function DetalhesImovel() {
                       <span className="text-gray-500">Locatário</span>
                       <button
                         onClick={() => navigate(`/locatarios/${contratoAtivo.idLocatario}`)}
-                        className="text-blue-600 hover:text-blue-800 font-medium"
+                        className="text-brand-600 hover:text-brand-800 font-medium"
                       >
                         {nomeLocatario(contratoAtivo.idLocatario)}
                       </button>
@@ -626,7 +626,7 @@ export default function DetalhesImovel() {
                               <td className="px-4 py-4 text-right">
                                 <button
                                   onClick={() => abrirEdicaoContrato(contrato)}
-                                  className="text-blue-600 hover:text-blue-800 font-medium text-xs"
+                                  className="text-brand-600 hover:text-brand-800 font-medium text-xs"
                                 >
                                   Editar
                                 </button>
@@ -680,7 +680,7 @@ export default function DetalhesImovel() {
                         type="date"
                         value={filtroDespesas.dataDe}
                         onChange={(e) => setFiltroDespesas((prev) => ({ ...prev, dataDe: e.target.value }))}
-                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                       />
                     </div>
                     <div>
@@ -689,7 +689,7 @@ export default function DetalhesImovel() {
                         type="date"
                         value={filtroDespesas.dataAte}
                         onChange={(e) => setFiltroDespesas((prev) => ({ ...prev, dataAte: e.target.value }))}
-                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                       />
                     </div>
                     <div>
@@ -697,7 +697,7 @@ export default function DetalhesImovel() {
                       <select
                         value={filtroDespesas.tipo}
                         onChange={(e) => setFiltroDespesas((prev) => ({ ...prev, tipo: e.target.value }))}
-                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white"
                       >
                         <option value="">Todos os tipos</option>
                         {TIPOS_DESPESA.map((t) => (
@@ -710,7 +710,7 @@ export default function DetalhesImovel() {
                       <select
                         value={filtroDespesas.situacao}
                         onChange={(e) => setFiltroDespesas((prev) => ({ ...prev, situacao: e.target.value }))}
-                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                        className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white"
                       >
                         <option value="">Todas</option>
                         <option value="EM_ABERTO">Em aberto</option>
@@ -722,7 +722,7 @@ export default function DetalhesImovel() {
                       <button
                         type="button"
                         onClick={() => setFiltroDespesas(FILTRO_DESPESAS_VAZIO)}
-                        className="col-span-2 md:col-span-4 text-left text-xs text-blue-600 hover:text-blue-800 font-medium"
+                        className="col-span-2 md:col-span-4 text-left text-xs text-brand-600 hover:text-brand-800 font-medium"
                       >
                         Limpar filtros
                       </button>
@@ -793,7 +793,7 @@ export default function DetalhesImovel() {
                                     {!quitada && (
                                       <button
                                         onClick={() => setDespesaEmLiquidacao(despesa)}
-                                        className="text-blue-600 hover:text-blue-800 font-medium text-xs"
+                                        className="text-brand-600 hover:text-brand-800 font-medium text-xs"
                                       >
                                         Anexar comprovante
                                       </button>
@@ -821,12 +821,12 @@ export default function DetalhesImovel() {
               {/* Upload compartilhado lateral */}
               <div className="w-72 shrink-0">
                 <label className="border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50 hover:bg-gray-100 transition-colors p-8 flex flex-col items-center justify-center text-center cursor-pointer h-full min-h-[300px] w-full block">
-                  <div className="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-4 text-blue-600 mx-auto">
+                  <div className="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-4 text-brand-600 mx-auto">
                     <UploadCloud size={24} />
                   </div>
                   <p className="text-sm font-medium text-gray-700 mb-1">
                     Arraste arquivos aqui ou{" "}
-                    <span className="text-blue-600">clique para enviar</span>
+                    <span className="text-brand-600">clique para enviar</span>
                   </p>
                   <p className="text-xs text-gray-500">
                     PDF, JPG, PNG (máx. 10MB)

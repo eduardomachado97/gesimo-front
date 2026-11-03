@@ -22,7 +22,7 @@ const InputGroup = ({
       onChange={onChange}
       required={required}
       disabled={disabled}
-      className={`px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+      className={`px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-colors ${
         disabled ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-white"
       }`}
       {...props}
@@ -210,7 +210,7 @@ export default function FormularioLocatario({ onClose, onSuccess, initialData })
               value="FISICA"
               checked={tipoPessoa === "FISICA"}
               onChange={() => setTipoPessoa("FISICA")}
-              className="text-blue-600 focus:ring-blue-500"
+              className="text-brand-600 focus:ring-brand-500"
             />
             <span className="text-sm text-gray-700">Física</span>
           </label>
@@ -221,7 +221,7 @@ export default function FormularioLocatario({ onClose, onSuccess, initialData })
               value="JURIDICA"
               checked={tipoPessoa === "JURIDICA"}
               onChange={() => setTipoPessoa("JURIDICA")}
-              className="text-blue-600 focus:ring-blue-500"
+              className="text-brand-600 focus:ring-brand-500"
             />
             <span className="text-sm text-gray-700">Jurídica</span>
           </label>
@@ -415,7 +415,7 @@ export default function FormularioLocatario({ onClose, onSuccess, initialData })
               onChange={handleChange}
               rows={3}
               placeholder="Alguma observação sobre o locatário"
-              className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+              className="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 resize-none"
             />
           </div>
         </div>

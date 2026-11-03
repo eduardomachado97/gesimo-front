@@ -316,7 +316,7 @@ export default function DetalhesLocador() {
                         <td className="px-4 py-4">
                           <button
                             onClick={() => navigate(`/imoveis/${imovel.id}`)}
-                            className="text-blue-600 hover:text-blue-800 font-medium text-left"
+                            className="text-brand-600 hover:text-brand-800 font-medium text-left"
                           >
                             {enderecoDoImovel(imovel)}
                           </button>
@@ -361,7 +361,7 @@ export default function DetalhesLocador() {
                   id="repasse-filtro-imovel"
                   value={filtroImovelRepasse}
                   onChange={(e) => setFiltroImovelRepasse(e.target.value)}
-                  className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"
                 >
                   <option value="">Todos os imóveis</option>
                   {imoveis.map((imovel) => (
@@ -376,7 +376,7 @@ export default function DetalhesLocador() {
                   type="date"
                   value={filtroDataInicio}
                   onChange={(e) => setFiltroDataInicio(e.target.value)}
-                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
               <div>
@@ -386,7 +386,7 @@ export default function DetalhesLocador() {
                   type="date"
                   value={filtroDataFim}
                   onChange={(e) => setFiltroDataFim(e.target.value)}
-                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
             </div>
@@ -433,7 +433,7 @@ export default function DetalhesLocador() {
                                   onClick={() => setRepasseEmEdicao(repasse)}
                                   title="Editar"
                                   aria-label={`Editar repasse de ${formatarData(repasse.competencia)}`}
-                                  className="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-full transition-colors"
+                                  className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
                                 >
                                   <Pencil size={16} />
                                 </button>

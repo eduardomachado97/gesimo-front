@@ -9,16 +9,39 @@ export const parseJwt = (token) => {
   }
 };
 
-// Papel do usuário logado, salvo no login. Serve para esconder telas/botões: a autorização real é feita pelo servidor.
+// O access token vive só nesta variável de módulo — nunca em localStorage/sessionStorage. Assim, um
+// XSS que leia o armazenamento do navegador não encontra nenhuma sessão ali para roubar; só uma
+// execução de JS em tempo real dentro da própria página teria acesso a isto, o que já seria um
+// comprometimento bem mais grave. O preço é que essa variável se perde a cada reload da página —
+// é para isso que existe a renovação automática via /auth/refresh (cookie httpOnly), chamada no
+// bootstrap do App.jsx e no interceptor de resposta do axios (services/api.js).
+let accessTokenEmMemoria = null;
+
+export const getAccessToken = () => accessTokenEmMemoria;
+
+// Define o access token atual e sincroniza nome/papel exibidos na UI a partir do seu payload.
+export const setAccessToken = (token) => {
+  accessTokenEmMemoria = token;
+  sincronizarSessao(token);
+};
+
+// Limpa a sessão só do lado do navegador (memória + dados de UI). Não revoga nada no servidor — isso
+// é feito à parte, chamando POST /auth/logout antes de limparSessao() (ver encerrarSessao em services/api.js).
+export const limparSessao = () => {
+  accessTokenEmMemoria = null;
+  localStorage.removeItem('@gesimo:nome');
+  localStorage.removeItem('@gesimo:role');
+};
+
+// Papel do usuário logado. Serve só para esconder telas/botões: a autorização real é feita pelo servidor.
 export const getRole = () => localStorage.getItem('@gesimo:role');
 
 export const isAdmin = () => getRole() === 'ADMIN';
 
-// A resposta do login traz só o token; nome e papel do usuário estão dentro dele. Copia esses dados para
-// o localStorage (que o restante do front lê). É chamada no login e ao abrir o app, o que também corrige
-// sessões antigas que ficaram salvas como "Usuário"/"USER".
-export const sincronizarSessao = () => {
-  const token = localStorage.getItem('@gesimo:token');
+// Copia nome/papel do payload do token para o localStorage, de onde o resto do front os lê para
+// exibição. Recebe o token por parâmetro (em vez de ler do localStorage, como antes) porque o token
+// em si não mora mais lá — mora só em memória.
+export const sincronizarSessao = (token = accessTokenEmMemoria) => {
   const dados = token ? parseJwt(token) : null;
   if (!dados) return;
 

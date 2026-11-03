@@ -26,7 +26,7 @@ import {
   TIPOS_DESPESA,
 } from "../../utils/memoriaCalculo";
 
-const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none";
+const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
 const rotuloTipoDespesa = (tipo) => TIPOS_DESPESA.find((t) => t.value === tipo)?.label || tipo;
 
 export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }) {
@@ -232,8 +232,8 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
       )}
 
       {contratoAtivo && memoriaExistente && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 space-y-3">
-          <p className="text-sm text-blue-800">
+        <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 space-y-3">
+          <p className="text-sm text-brand-800">
             Já existe uma memória gerada para este mês, no valor total de{" "}
             <strong>{formatarMoeda(memoriaExistente.totalAPagar)}</strong>, em{" "}
             {new Date(memoriaExistente.criadoEm).toLocaleString("pt-BR")}.
@@ -372,7 +372,7 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
           <section>
             <div className="flex items-center justify-between mb-3 border-b pb-2">
               <h3 className="text-sm font-bold text-gray-900">Nova despesa extra (ex.: IPTU, tx. de incêndio)</h3>
-              <button type="button" onClick={adicionarDespesaNova} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800">
+              <button type="button" onClick={adicionarDespesaNova} className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-800">
                 <Plus size={16} /> Adicionar
               </button>
             </div>
@@ -437,7 +437,7 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
           <section>
             <div className="flex items-center justify-between mb-3 border-b pb-2">
               <h3 className="text-sm font-bold text-gray-900">Ajuste manual (acréscimo/desconto pontual)</h3>
-              <button type="button" onClick={adicionarAjuste} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800">
+              <button type="button" onClick={adicionarAjuste} className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-800">
                 <Plus size={16} /> Adicionar
               </button>
             </div>

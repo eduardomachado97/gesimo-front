@@ -79,7 +79,7 @@ function LinhaProprietario({ item, index, locadores, idsUsados, travado, onAtual
             onBlur={() => setTimeout(() => setListaAberta(false), 200)}
             placeholder="Digite o nome do locador..."
             disabled={travado}
-            className={`w-full p-2 pr-9 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-colors disabled:cursor-not-allowed ${
+            className={`w-full p-2 pr-9 border rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none transition-colors disabled:cursor-not-allowed ${
               item.idLocador ? "border-green-300 bg-green-50/40" : "border-gray-300"
             }`}
           />
@@ -105,7 +105,7 @@ function LinhaProprietario({ item, index, locadores, idsUsados, travado, onAtual
                 <li
                   key={l.id}
                   onMouseDown={() => selecionarLocador(l)}
-                  className="p-2 hover:bg-blue-50 cursor-pointer text-sm text-gray-700 border-b border-gray-50 last:border-0"
+                  className="p-2 hover:bg-brand-50 cursor-pointer text-sm text-gray-700 border-b border-gray-50 last:border-0"
                 >
                   {nomeDoLocador(l)}{" "}
                   <span className="text-gray-400 text-xs ml-2">(ID: {l.id})</span>
@@ -128,7 +128,7 @@ function LinhaProprietario({ item, index, locadores, idsUsados, travado, onAtual
             }
           }}
           placeholder="0,00"
-          className="w-full p-2 pr-7 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+          className="w-full p-2 pr-7 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
         />
         <span className="absolute right-2 top-2.5 text-gray-400 text-xs">%</span>
       </div>
@@ -237,7 +237,7 @@ export default function SeletorProprietarios({ proprietarios, onChange, idsTrava
       <button
         type="button"
         onClick={adicionar}
-        className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors"
+        className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-800 transition-colors"
       >
         <Plus size={16} /> Adicionar proprietário
       </button>

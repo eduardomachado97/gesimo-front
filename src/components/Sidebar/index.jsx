@@ -1,23 +1,21 @@
 import React from "react";
-import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings, Landmark, FileSpreadsheet, DownloadCloud } from "lucide-react";
+import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings, Landmark, FileSpreadsheet, DownloadCloud, UserCog } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { isAdmin } from "../../utils/auth";
+import { encerrarSessao } from "../../services/api";
+import logo from "../../assets/logo-estilo-imoveis.jpg";
 
 export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
   const location = useLocation();
   const rotaAtual = location.pathname;
-  
+
   // CORREÇÃO 1: Faltava inicializar o hook de navegação aqui!
-  const navigate = useNavigate(); 
+  const navigate = useNavigate();
 
-  const handleLogout = () => {
-    // 1. Limpa os dados do usuário do navegador
-    localStorage.removeItem("@gesimo:token");
-    localStorage.removeItem("@gesimo:nome");
-    localStorage.removeItem("@gesimo:role");
-
-    // 2. Redireciona para a tela de login
-    navigate("/"); 
+  const handleLogout = async () => {
+    // Revoga a sessão de 15 dias no servidor e só então limpa os dados locais.
+    await encerrarSessao();
+    navigate("/");
   };
 
   // "adminOnly: true" esconde o item de quem não é ADMIN (a rota também é protegida em App.jsx)
@@ -36,6 +34,7 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
     // Além disso, só no modo servidor (window.gesimoModo) — é onde o dado de verdade mora; o modo
     // cliente (pai/mãe acessando pela rede) não tem banco local nenhum pra fazer backup.
     { icon: DownloadCloud, label: "Backup", path: "/backup", adminOnly: true, desktopOnly: true },
+    { icon: UserCog, label: "Usuários", path: "/usuarios", adminOnly: true },
   ]
     .filter((link) => !link.adminOnly || isAdmin())
     .filter((link) => !link.desktopOnly || (window.gesimoDesktop && window.gesimoModo === "servidor"));
@@ -48,9 +47,11 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
         {/* Topo da Sidebar (Logo e Botão Toggle) */}
         <div className="p-4 flex items-center justify-between h-20 border-b border-gray-800">
           {menuAberto && (
-            <span className="text-white font-bold text-2xl tracking-wide">
-              GESIMO
-            </span>
+            // Fundo branco arredondado: o logo é um .jpg sem transparência (fundo branco), direto
+            // sobre o painel escuro da Sidebar (#111827) ficaria com um retângulo branco cru em volta.
+            <div className="bg-white rounded-lg px-2 py-1.5">
+              <img src={logo} alt="Estilo Imóveis" className="h-11 w-auto" />
+            </div>
           )}
           <button
             onClick={() => setMenuAberto(!menuAberto)}

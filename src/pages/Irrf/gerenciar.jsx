@@ -43,12 +43,12 @@ export default function GerenciarIrrf() {
               key={aba.id}
               onClick={() => setAbaAtiva(aba.id)}
               className={`pb-4 text-sm font-medium transition-colors relative
-                ${abaAtiva === aba.id ? "text-blue-600" : "text-gray-500 hover:text-gray-800"}
+                ${abaAtiva === aba.id ? "text-brand-600" : "text-gray-500 hover:text-gray-800"}
               `}
             >
               {aba.label}
               {abaAtiva === aba.id && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-t-full"></span>
+                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-600 rounded-t-full"></span>
               )}
             </button>
           ))}
@@ -155,7 +155,7 @@ function AbaGerenciarTabelaIrrf() {
                           disabled={!tabela.editavel}
                           title={tabela.editavel ? "Editar" : "Já usada em recibos: cadastre uma nova versão"}
                           aria-label={`Editar tabela com vigência ${descreverVigencia(tabela, formatarData)}`}
-                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-40 disabled:hover:text-gray-400 disabled:hover:bg-transparent"
+                          className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-40 disabled:hover:text-gray-400 disabled:hover:bg-transparent"
                         >
                           <Pencil size={16} />
                         </button>
@@ -273,7 +273,7 @@ function AbaGerenciarIndices() {
                           onClick={() => setModal({ indice })}
                           title="Editar"
                           aria-label={`Editar índice ${indice.tipo} de ${formatarData(indice.dataReferencia)}`}
-                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-full transition-colors"
+                          className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
                         >
                           <Pencil size={16} />
                         </button>

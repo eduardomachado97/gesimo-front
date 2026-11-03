@@ -23,7 +23,7 @@ export default function Breadcrumbs({ itens = [] }) {
               {!ultimo && item.path ? (
                 <Link
                   to={item.path}
-                  className="flex items-center gap-1 hover:text-blue-600 transition-colors"
+                  className="flex items-center gap-1 hover:text-brand-600 transition-colors"
                 >
                   {indice === 0 && <Home size={13} className="shrink-0" />}
                   {item.label}

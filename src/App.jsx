@@ -1,5 +1,6 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
+import { renovarSessao } from './services/api';
 import Login from './pages/Login';
 import Cadastro from './pages/Cadastro';
 import Dashboard from './pages/Dashboard'; 
@@ -15,12 +16,38 @@ import GerenciarIrrf from './pages/Irrf/gerenciar';
 import ContasBancarias from './pages/ContasBancarias';
 import MemoriasCalculo from './pages/MemoriasCalculo';
 import Backup from './pages/Backup';
+import Usuarios from './pages/Usuarios';
 import ProtectedRoute from './components/ProtectedRoute';
+import AvisoAtualizacao from './components/AvisoAtualizacao';
 
 export default function App() {
+  // O access token vive só em memória e se perde a cada reload — por isso, antes de decidir se
+  // alguém está logado, tentamos renovar a sessão usando o refresh token do cookie httpOnly (presente
+  // só quando o usuário marcou "Manter-se conectado" no login). Sem isso, qualquer F5 deslogaria todo
+  // mundo, mesmo quem pediu para ser mantido conectado por 15 dias.
+  const [verificandoSessao, setVerificandoSessao] = useState(true);
+
+  useEffect(() => {
+    renovarSessao()
+      .catch(() => {}) // sem refresh token válido: segue como "deslogado", tratado pelas rotas abaixo
+      .finally(() => setVerificandoSessao(false));
+  }, []);
+
+  if (verificandoSessao) {
+    return null;
+  }
+
+  // BrowserRouter usa a History API (caminho "limpo", ex. /dashboard) — funciona bem servido por
+  // http:// (nuvem/Docker), mas quebra dentro do executável Electron: ali a página é carregada via
+  // file://, cujo "pathname" é o caminho inteiro do arquivo no disco, não "/" — nenhuma rota bate,
+  // tela fica em branco mesmo com os assets carregando certo. HashRouter guarda o caminho depois de
+  // um "#" (ex. file:///.../index.html#/dashboard), independente de onde o arquivo está no disco —
+  // por isso só é usado dentro do Electron (window.gesimoDesktop, exposto pelo preload.js).
+  const Router = window.gesimoDesktop ? HashRouter : BrowserRouter;
+
   return (
-    //BrowserRouter é o "envelopador" que habilita a navegação
-    <BrowserRouter>
+    <>
+      <Router>
       <Routes>
         {/* <!-- Rota raiz (/) renderiza o Login --> */}
         <Route path="/" element={<Login />} />
@@ -58,7 +85,12 @@ export default function App() {
 
         {/* <!-- Backup/restauração: só existe de verdade dentro do executável desktop --> */}
         <Route path="/backup" element={<ProtectedRoute role="ADMIN"><Backup /></ProtectedRoute>} />
+
+        {/* <!-- Usuários: gerenciar contas, incluindo resetar senha de quem esqueceu --> */}
+        <Route path="/usuarios" element={<ProtectedRoute role="ADMIN"><Usuarios /></ProtectedRoute>} />
       </Routes>
-    </BrowserRouter>
+    </Router>
+    <AvisoAtualizacao />
+    </>
   );
 }

@@ -108,8 +108,8 @@ export default function Dashboard() {
               const Icon = card.icon;
               return (
                 <div key={index} onClick={() => navigate(card.path)} className="bg-white p-6 rounded-xl border border-gray-100 flex flex-col group shadow-sm hover:shadow-md transition-shadow duration-300 cursor-pointer">
-                  <div className="w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center mb-4 border border-gray-100 group-hover:bg-blue-50 transition-colors">
-                    <Icon size={20} className="text-gray-600 group-hover:text-blue-700 transition-colors" />
+                  <div className="w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center mb-4 border border-gray-100 group-hover:bg-brand-50 transition-colors">
+                    <Icon size={20} className="text-gray-600 group-hover:text-brand-700 transition-colors" />
                   </div>
                   <span className="text-sm text-gray-500 font-medium mb-1">{card.title}</span>
                   <span className="text-4xl font-bold text-gray-900 tracking-tight">{card.val || 0}</span>

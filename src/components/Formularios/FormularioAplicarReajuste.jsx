@@ -7,7 +7,7 @@ import { buscarIndiceExterno, buscarUltimoIndice, criarIndice } from "../../serv
 import { formatarMoeda, formatarData, numeroParaCampo, paraNumero } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
 
-const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none";
+const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
 const INDICES_RASTREADOS = ["IGPM", "IPCA"]; // só estes têm índice salvo/buscável; INCC/OUTRO continuam 100% manuais
 
 // Aplica de fato o reajuste (grava o histórico e atualiza o valorAluguel do contrato) — uma ação própria
@@ -167,7 +167,7 @@ export default function FormularioAplicarReajuste({ idContrato, valorAluguelAtua
                     type="button"
                     onClick={() => { setModoNovoIndice(false); setIndiceEscolhido(ultimoSalvo); }}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
-                      !modoNovoIndice ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                      !modoNovoIndice ? "bg-brand-600 text-white border-brand-600" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
                     }`}
                   >
                     Usar índice salvo ({numeroParaCampo(ultimoSalvo.valorAcumulado12Meses)}% — {formatarData(ultimoSalvo.dataReferencia)})
@@ -176,7 +176,7 @@ export default function FormularioAplicarReajuste({ idContrato, valorAluguelAtua
                     type="button"
                     onClick={() => setModoNovoIndice(true)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
-                      modoNovoIndice ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                      modoNovoIndice ? "bg-brand-600 text-white border-brand-600" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
                     }`}
                   >
                     Registrar um novo índice agora

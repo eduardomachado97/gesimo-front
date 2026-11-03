@@ -126,7 +126,7 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
             value={formData.classificacao}
             onChange={handleChange}
             required
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
           >
             <option value="" disabled>Selecione...</option>
             {OPCOES_CLASSIFICACAO.map((opt) => (
@@ -141,7 +141,7 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
             value={formData.tipologia}
             onChange={handleChange}
             required
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
           >
             <option value="" disabled>Selecione...</option>
             {OPCOES_TIPOLOGIA.map((opt) => (
@@ -156,7 +156,7 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
             value={formData.status}
             onChange={handleChange}
             required
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
           >
             {OPCOES_STATUS.map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -175,7 +175,7 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
             value={formData.metragem} 
             onChange={handleChange} 
             placeholder="Ex: 150m2"
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" 
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" 
           />
         </div>
         <div>
@@ -186,7 +186,7 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
             value={formData.inscricaoIPTU} 
             onChange={handleChange} 
             placeholder="Ex: IPTU-999888"
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" 
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" 
           />
         </div>
         <div>
@@ -197,7 +197,7 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
             value={formData.inscricaoBombeiro} 
             onChange={handleChange} 
             placeholder="Ex: BOMB-123"
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" 
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" 
           />
         </div>
       </div>

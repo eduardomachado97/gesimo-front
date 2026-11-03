@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Search, Bell, ChevronDown, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { encerrarSessao } from '../../services/api';
 
 export default function Header({ nome }) {
   const [menuAberto, setMenuAberto] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    localStorage.removeItem("@gesimo:token");
-    localStorage.removeItem("@gesimo:nome");
-    localStorage.removeItem("@gesimo:role");
+  const handleLogout = async () => {
+    // Revoga a sessão de 15 dias no servidor e só então limpa os dados locais.
+    await encerrarSessao();
     navigate('/');
   };
 
@@ -28,7 +28,7 @@ export default function Header({ nome }) {
         <input 
           type="text" 
           placeholder="Buscar imóveis, clientes..." 
-          className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 transition-all placeholder:text-gray-400"
+          className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 transition-all placeholder:text-gray-400"
         />
       </div>
 
@@ -50,7 +50,7 @@ export default function Header({ nome }) {
             <img 
               src={`https://ui-avatars.com/api/?name=${nome}&background=F3F4F6&color=111827&size=128&bold=true`} 
               alt={`Avatar de ${nome}`} 
-              className="w-9 h-9 rounded-full object-cover border border-gray-200 group-hover:ring-2 group-hover:ring-blue-100 transition-all" 
+              className="w-9 h-9 rounded-full object-cover border border-gray-200 group-hover:ring-2 group-hover:ring-brand-100 transition-all" 
             />
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900 transition-colors">

@@ -6,7 +6,7 @@ import { atualizarIndice, buscarIndiceExterno, criarIndice } from "../../service
 import { numeroParaCampo, paraNumero } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
 
-const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none";
+const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
 
 // Cria (sem "indiceId") ou edita ("indiceId") um índice econômico (IGP-M/IPCA). O valor guardado é a
 // variação ACUMULADA dos últimos 12 meses — o que de fato se usa para reajustar um contrato anualmente.

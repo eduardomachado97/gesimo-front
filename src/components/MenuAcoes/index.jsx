@@ -29,7 +29,7 @@ export default function MenuAcoes({ opcoes }) {
           onClick={opcao.onClick}
           title={opcao.label}
           aria-label={opcao.label}
-          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-full transition-colors"
+          className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
         >
           <opcao.icon size={18} />
         </button>
