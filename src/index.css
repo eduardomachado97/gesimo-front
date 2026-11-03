@@ -1,1 +1,29 @@
 @import "tailwindcss";
+
+/* Identidade visual da Estilo Imóveis (ver src/assets/logo-estilo-imoveis.jpg) — "brand" substitui
+   o azul genérico como cor primária (botões, links, foco); "brand-accent" é o verde-oliva do logo,
+   usado com moderação. No Tailwind v4 as cores customizadas vivem aqui, num bloco @theme — o
+   "theme.extend" de tailwind.config.js (padrão do v3) não é mais lido automaticamente. */
+@theme {
+  --color-brand-50: #fdf4f1;
+  --color-brand-100: #fbe3dc;
+  --color-brand-200: #f5c5b4;
+  --color-brand-300: #eca184;
+  --color-brand-400: #dd7a57;
+  --color-brand-500: #c65d39;
+  --color-brand-600: #b04a2a;
+  --color-brand-700: #923c22;
+  --color-brand-800: #77311d;
+  --color-brand-900: #622a1b;
+
+  --color-brand-accent-50: #f5f6ee;
+  --color-brand-accent-100: #e7ebd6;
+  --color-brand-accent-200: #ccd6ad;
+  --color-brand-accent-300: #afbd85;
+  --color-brand-accent-400: #93a665;
+  --color-brand-accent-500: #79904e;
+  --color-brand-accent-600: #64763e;
+  --color-brand-accent-700: #505e32;
+  --color-brand-accent-800: #414b29;
+  --color-brand-accent-900: #373f24;
+}

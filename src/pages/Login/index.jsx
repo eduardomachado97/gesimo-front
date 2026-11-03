@@ -55,6 +55,13 @@ export default function Login() {
         // com os valores reais do payload do token, que prevalecem sobre os padrões.
         setAccessToken(token);
 
+        // Desktop + "manter conectado": o cookie httpOnly normal não sobrevive dentro do Electron
+        // (ver services/api.js) — o gateway manda o refresh token no corpo só nesse caso, e é o
+        // próprio Electron (não este JS) quem guarda ele, criptografado (ver electron/sessao.js).
+        if (window.gesimoDesktop && resposta.data.refresh_token) {
+          await window.gesimoSessao.salvarRefreshToken(resposta.data.refresh_token);
+        }
+
         // Autoriza e redireciona para o Dashboard
         navegar("/dashboard");
       } else {

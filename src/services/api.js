@@ -25,14 +25,35 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
   config.headers['X-Request-Id'] = gerarIdDeRastreio();
+  // O gateway usa isso pra decidir se devolve o refresh token no CORPO da resposta de login/refresh
+  // (só pro desktop) — ver a nota longa em auth.controller.ts sobre por que o cookie httpOnly normal
+  // não funciona dentro do Electron (file:// é sempre "cross-site" pro Chromium).
+  if (window.gesimoDesktop) {
+    config.headers['X-Gesimo-Client'] = 'desktop';
+  }
   return config;
 });
 
-// Troca o refresh token do cookie httpOnly por um novo access token (com rotação: o gateway já devolve
-// um novo cookie de refresh também). Usada tanto no bootstrap do app (App.jsx/ProtectedRoute, para
-// sobreviver a um reload de página) quanto no interceptor de resposta abaixo (quando o access token
-// expira no meio do uso). Sem sessão de 15 dias ativa (cookie ausente/expirado/revogado), rejeita.
+// Troca o refresh token por um novo access token (com rotação: o gateway sempre devolve um refresh
+// token novo também). Usada tanto no bootstrap do app (App.jsx/ProtectedRoute, para sobreviver a um
+// reload de página) quanto no interceptor de resposta abaixo (quando o access token expira no meio
+// do uso). Sem sessão de 15 dias ativa, rejeita.
+//
+// Web/Docker: o refresh token nunca passa por aqui — vive só no cookie httpOnly, que o navegador
+// anexa sozinho. Desktop: o cookie não funciona (ver acima), então o próprio Electron guarda o valor
+// (fora do alcance deste JS, criptografado via safeStorage — ver electron/sessao.js) e o devolve pra
+// esta chamada específica; a resposta inclui um refresh token novo, que persistimos de volta.
 export async function renovarSessao() {
+  if (window.gesimoDesktop) {
+    const refreshTokenSalvo = await window.gesimoSessao.lerRefreshToken();
+    if (!refreshTokenSalvo) throw new Error('Nenhuma sessão de longa duração salva.');
+
+    const { data } = await api.post('/auth/refresh', { refresh_token: refreshTokenSalvo });
+    setAccessToken(data.access_token);
+    if (data.refresh_token) await window.gesimoSessao.salvarRefreshToken(data.refresh_token);
+    return data.access_token;
+  }
+
   const { data } = await api.post('/auth/refresh');
   setAccessToken(data.access_token);
   return data.access_token;
@@ -42,10 +63,16 @@ export async function renovarSessao() {
 // esteja fora do ar, o usuário sempre consegue "sair" do ponto de vista do navegador.
 export async function encerrarSessao() {
   try {
-    await api.post('/auth/logout');
+    if (window.gesimoDesktop) {
+      const refreshTokenSalvo = await window.gesimoSessao.lerRefreshToken();
+      await api.post('/auth/logout', refreshTokenSalvo ? { refresh_token: refreshTokenSalvo } : undefined);
+    } else {
+      await api.post('/auth/logout');
+    }
   } catch (erro) {
     console.warn('[API] falha ao revogar a sessão no servidor durante logout', erro?.message);
   } finally {
+    if (window.gesimoDesktop) await window.gesimoSessao.limparRefreshToken();
     limparSessao();
   }
 }

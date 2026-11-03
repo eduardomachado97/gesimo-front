@@ -3,7 +3,7 @@ import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { isAdmin } from "../../utils/auth";
 import { encerrarSessao } from "../../services/api";
-import logo from "../../assets/logo-estilo-imoveis.jpg";
+import logo from "../../assets/logo-estilo-imoveis-transparente.png";
 
 export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
   const location = useLocation();
@@ -41,21 +41,19 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
 
   return (
     <aside
-      className={`${menuAberto ? "w-64" : "w-20"} bg-[#111827] text-gray-300 transition-all duration-300 flex flex-col justify-between shrink-0`}
+      className={`${menuAberto ? "w-64" : "w-20"} bg-brand-accent-900 text-brand-accent-100 transition-all duration-300 flex flex-col justify-between shrink-0`}
     >
       <div>
         {/* Topo da Sidebar (Logo e Botão Toggle) */}
-        <div className="p-4 flex items-center justify-between h-20 border-b border-gray-800">
+        <div className="p-4 flex items-center justify-between h-20 border-b border-brand-accent-800">
           {menuAberto && (
-            // Fundo branco arredondado: o logo é um .jpg sem transparência (fundo branco), direto
-            // sobre o painel escuro da Sidebar (#111827) ficaria com um retângulo branco cru em volta.
-            <div className="bg-white rounded-lg px-2 py-1.5">
-              <img src={logo} alt="Estilo Imóveis" className="h-11 w-auto" />
-            </div>
+            // Logo sem fundo (PNG transparente, ver scripts de geração em docs) — fica direto sobre
+            // o painel escuro, sem a caixa branca que ficava estranha sobre um JPG com fundo branco.
+            <img src={logo} alt="Estilo Imóveis" className="h-11 w-auto" />
           )}
           <button
             onClick={() => setMenuAberto(!menuAberto)}
-            className="p-2 hover:bg-gray-800 rounded-md transition-colors"
+            className="p-2 hover:bg-brand-accent-800 rounded-md transition-colors"
           >
             <Menu size={24} color="white" />
           </button>
@@ -71,7 +69,7 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
               <Link
                 key={index}
                 to={link.path}
-                className={`flex items-center gap-3 p-3 rounded-md transition-colors ${isActive ? "bg-white text-[#111827] font-medium" : "hover:bg-gray-800 text-gray-300"}`}
+                className={`flex items-center gap-3 p-3 rounded-md transition-colors ${isActive ? "bg-brand-600 text-white font-medium" : "hover:bg-brand-accent-800 text-brand-accent-100"}`}
               >
                 <Icon size={20} />
                 {menuAberto && <span>{link.label}</span>}
@@ -82,10 +80,10 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
       </div>
 
       {/* CORREÇÃO 2: Rodapé da Sidebar - Transformamos a div inteira em um botão de área ampla */}
-      <div className="p-4 border-t border-gray-800">
+      <div className="p-4 border-t border-brand-accent-800">
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 p-2 hover:bg-red-50 text-gray-300 hover:text-red-600 rounded transition-colors"
+          className="w-full flex items-center gap-3 p-2 hover:bg-red-50 text-brand-accent-100 hover:text-red-600 rounded transition-colors"
         >
           <LogOut size={20} />
           {menuAberto && <span className="font-medium">Sair</span>}
