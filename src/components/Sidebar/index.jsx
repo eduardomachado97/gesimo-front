@@ -26,8 +26,8 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
     { icon: Home, label: "Imóveis", path: "/imoveis" },
     { icon: FileSpreadsheet, label: "Memórias de Cálculo", path: "/memorias-calculo" },
     { icon: Calendar, label: "Agenda", path: "/agendamentos"},
-    { icon: Percent, label: "Índices e Tabelas IRRF", path: "/irrf" },
-    { icon: Settings, label: "Gerenciar Índices e IRRF", path: "/irrf/gerenciar", adminOnly: true },
+    { icon: Percent, label: "Índices e Tabelas IR", path: "/irrf" },
+    { icon: Settings, label: "Gerenciar Índices e IR", path: "/irrf/gerenciar", adminOnly: true },
     { icon: Landmark, label: "Contas Bancárias", path: "/contas-bancarias" },
     // "desktopOnly": só aparece dentro do executável (window.gesimoDesktop, exposto pelo preload.js
     // do gesimo-desktop) — no navegador/nuvem a opção nem existe, pois a feature é nativa do app.

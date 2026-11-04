@@ -16,10 +16,14 @@ export default function Badge({ variant = "default", children }) {
     ENCERRADO: "bg-gray-100 text-gray-700 border-gray-200",
     CANCELADO: "bg-red-100 text-red-700 border-red-200",
 
-    // Situação de uma versão da tabela IRRF
+    // Situação de uma versão da tabela IR
     VIGENTE: "bg-emerald-100 text-emerald-700 border-emerald-200",
     FUTURA: "bg-blue-100 text-blue-700 border-blue-200",
     ENCERRADA: "bg-gray-100 text-gray-700 border-gray-200",
+
+    // Tipo de pessoa de uma tabela IR (PF/PJ)
+    FISICA: "bg-indigo-100 text-indigo-700 border-indigo-200",
+    JURIDICA: "bg-teal-100 text-teal-700 border-teal-200",
 
     // Origem de um índice econômico (IGP-M/IPCA)
     API_BCB: "bg-blue-100 text-blue-700 border-blue-200",

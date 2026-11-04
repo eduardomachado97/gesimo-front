@@ -10,7 +10,7 @@ import { faixaVazia, formParaPayload, limiteInferior, resumoIsencao, validarForm
 const classeInput =
   "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
 
-// Cria (sem "tabelaId") ou edita ("tabelaId") uma versão da tabela IRRF.
+// Cria (sem "tabelaId") ou edita ("tabelaId") uma versão da tabela IR.
 // Só o limite "Até" de cada faixa é informado; o "De" é calculado (= "Até" anterior + R$ 0,01) para que
 // não sobrem lacunas nem sobreposições. A última faixa fica sem limite.
 export default function FormularioTabelaIrrf({ formInicial, tabelaId, aviso, onClose, onSuccess }) {
@@ -55,8 +55,8 @@ export default function FormularioTabelaIrrf({ formInicial, tabelaId, aviso, onC
       else await criarTabelaIrrf(payload);
       onSuccess();
     } catch (erro) {
-      console.error("Erro ao salvar a tabela IRRF:", erro);
-      setErros(mensagemDeErro(erro, "Erro ao salvar a tabela IRRF. Tente novamente.").split("\n"));
+      console.error("Erro ao salvar a tabela IR:", erro);
+      setErros(mensagemDeErro(erro, "Erro ao salvar a tabela IR. Tente novamente.").split("\n"));
     } finally {
       setSalvando(false);
     }
@@ -74,6 +74,24 @@ export default function FormularioTabelaIrrf({ formInicial, tabelaId, aviso, onC
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="md:col-span-2">
+          <label htmlFor="irrf-tipo-pessoa" className="block text-sm text-gray-700 mb-1">
+            Tipo de pessoa
+          </label>
+          <select
+            id="irrf-tipo-pessoa"
+            value={form.tipoPessoa}
+            onChange={(e) => alterar("tipoPessoa", e.target.value)}
+            className={`${classeInput} bg-white`}
+          >
+            <option value="FISICA">Pessoa Física</option>
+            <option value="JURIDICA">Pessoa Jurídica</option>
+          </select>
+          <p className="mt-1 text-xs text-gray-500">
+            PF e PJ têm tabelas e vigências independentes.
+          </p>
+        </div>
+
         <div>
           <label htmlFor="irrf-vigencia" className="block text-sm text-gray-700 mb-1">
             Início da vigência
@@ -202,7 +220,7 @@ export default function FormularioTabelaIrrf({ formInicial, tabelaId, aviso, onC
 
           {isencaoAte !== null && (
             <p className="text-xs text-gray-500">
-              Faixa isenta: base de cálculo até <strong>{formatarMoeda(isencaoAte)}</strong> não paga IRRF.
+              Faixa isenta: base de cálculo até <strong>{formatarMoeda(isencaoAte)}</strong> não paga IR.
             </p>
           )}
         </div>

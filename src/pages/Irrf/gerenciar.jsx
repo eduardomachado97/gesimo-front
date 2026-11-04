@@ -21,20 +21,20 @@ const AVISO_EM_VIGOR =
   "Esta tabela já está (ou já esteve) em vigor. Alterá-la muda o resultado de novos cálculos das competências desse período.";
 
 const ABAS = [
-  { id: "tabela-irrf", label: "Tabela IRRF" },
+  { id: "tabela-irrf", label: "Tabela IR" },
   { id: "indices", label: "Índices (IGP-M/IPCA)" },
 ];
 
-// Cadastro e manutenção da tabela IRRF e dos índices econômicos (somente ADMIN; a rota e o menu já
-// filtram, e o servidor confere de novo).
+// Cadastro e manutenção da tabela IR (PF/PJ) e dos índices econômicos (somente ADMIN; a rota e o menu
+// já filtram, e o servidor confere de novo).
 export default function GerenciarIrrf() {
   const [abaAtiva, setAbaAtiva] = useState("tabela-irrf");
 
   return (
     <LayoutPagina
-      titulo="Gerenciar Índices e Tabelas IRRF"
-      descricao="Cadastre uma nova versão da tabela IRRF quando a oficial mudar, e registre os índices econômicos (IGP-M/IPCA) usados no reajuste de contratos."
-      trilha={[ITEM_DASHBOARD, { label: "Índices e Tabelas IRRF", path: "/irrf" }, { label: "Gerenciar" }]}
+      titulo="Gerenciar Índices e Tabelas IR"
+      descricao="Cadastre uma nova versão da tabela IR quando a oficial mudar, e registre os índices econômicos (IGP-M/IPCA) usados no reajuste de contratos."
+      trilha={[ITEM_DASHBOARD, { label: "Índices e Tabelas IR", path: "/irrf" }, { label: "Gerenciar" }]}
     >
       <div className="border-b border-gray-200 mb-6">
         <nav className="flex gap-8">
@@ -66,7 +66,9 @@ function AbaGerenciarTabelaIrrf() {
   // { tabela } = editando; { tabela: null } = nova
   const [modal, setModal] = useState(null);
 
-  const base = tabelas.find((t) => t.situacao === "VIGENTE") ?? tabelas[0] ?? null;
+  // "Nova tabela" parte dos valores da tabela PF vigente (PF é o default do dropdown de tipo de
+  // pessoa) — o usuário pode trocar pra PJ no formulário, mas então revisa os valores manualmente.
+  const base = tabelas.find((t) => t.tipoPessoa === "FISICA" && t.situacao === "VIGENTE") ?? tabelas.find((t) => t.tipoPessoa === "FISICA") ?? null;
 
   const fecharModal = () => setModal(null);
   const salvou = () => {
@@ -86,8 +88,8 @@ function AbaGerenciarTabelaIrrf() {
       await excluirTabelaIrrf(tabela.id);
       recarregar();
     } catch (e) {
-      console.error("Erro ao excluir a tabela IRRF:", e);
-      alert(mensagemDeErro(e, "Erro ao excluir a tabela IRRF."));
+      console.error("Erro ao excluir a tabela IR:", e);
+      alert(mensagemDeErro(e, "Erro ao excluir a tabela IR."));
     }
   };
 
@@ -123,6 +125,7 @@ function AbaGerenciarTabelaIrrf() {
             <table className="w-full text-sm text-left">
               <thead className="text-xs text-gray-500 uppercase bg-gray-50/50 border-b border-gray-100">
                 <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">Tipo</th>
                   <th scope="col" className="px-4 py-3 font-medium">Vigência</th>
                   <th scope="col" className="px-4 py-3 font-medium">Descrição</th>
                   <th scope="col" className="px-4 py-3 font-medium">Faixas</th>
@@ -133,7 +136,7 @@ function AbaGerenciarTabelaIrrf() {
               <tbody className="divide-y divide-gray-100">
                 {tabelas.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                    <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
                       Nenhuma tabela cadastrada. Use "Nova tabela" para cadastrar a primeira.
                     </td>
                   </tr>
@@ -141,6 +144,9 @@ function AbaGerenciarTabelaIrrf() {
 
                 {tabelas.map((tabela) => (
                   <tr key={tabela.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-4 py-4">
+                      <Badge variant={tabela.tipoPessoa}>{tabela.tipoPessoa === "JURIDICA" ? "PJ" : "PF"}</Badge>
+                    </td>
                     <td className="px-4 py-4 font-medium text-gray-900">{descreverVigencia(tabela, formatarData)}</td>
                     <td className="px-4 py-4 text-gray-500">{tabela.descricao || "—"}</td>
                     <td className="px-4 py-4 text-gray-500">{tabela.faixas.length}</td>
@@ -183,7 +189,7 @@ function AbaGerenciarTabelaIrrf() {
         <ModalContainer
           isOpen
           onClose={fecharModal}
-          title={modal.tabela ? "Editar tabela IRRF" : "Nova tabela IRRF"}
+          title={modal.tabela ? "Editar tabela IR" : "Nova tabela IR"}
           largura="max-w-4xl"
         >
           <FormularioTabelaIrrf {...formularioDoModal()} onClose={fecharModal} onSuccess={salvou} />

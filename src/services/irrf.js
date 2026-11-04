@@ -1,6 +1,6 @@
 import { api } from "./api";
 
-// Acesso à API das tabelas IRRF (via gateway). O token é anexado pelo interceptor de api.js.
+// Acesso à API das tabelas IR (via gateway). O token é anexado pelo interceptor de api.js.
 const corpo = (resposta) => resposta.data?.data ?? resposta.data;
 
 // Versões da tabela, da mais recente para a mais antiga, cada uma com situação (VIGENTE/FUTURA/ENCERRADA)

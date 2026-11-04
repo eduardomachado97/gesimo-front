@@ -73,7 +73,7 @@ export default function App() {
         {/* <!-- Rota /agendamentos renderiza o Agendamento --> */}
         <Route path="/agendamentos" element={<ProtectedRoute><Agendamentos /></ProtectedRoute>} />
 
-        {/* <!-- Tabelas IRRF: consulta para todos; edição só para ADMIN --> */}
+        {/* <!-- Tabelas IR: consulta para todos; edição só para ADMIN --> */}
         <Route path="/irrf" element={<ProtectedRoute><Irrf /></ProtectedRoute>} />
         <Route path="/irrf/gerenciar" element={<ProtectedRoute role="ADMIN"><GerenciarIrrf /></ProtectedRoute>} />
 

@@ -3,7 +3,7 @@ import { formatarData, formatarDecimal, formatarMoeda } from "../../utils/format
 import { formatarPercentual } from "../../utils/posse";
 import { ROTULOS_SITUACAO, descreverVigencia } from "../../utils/irrf";
 
-// Exibição somente leitura de uma versão da tabela IRRF (usada na página de consulta)
+// Exibição somente leitura de uma versão da tabela IR (usada na página de consulta)
 export default function TabelaIrrfCard({ tabela }) {
   const { redutor } = tabela;
 
@@ -19,7 +19,7 @@ export default function TabelaIrrfCard({ tabela }) {
 
       <div className="overflow-x-auto mt-4">
         <table className="w-full text-sm text-left">
-          <caption className="sr-only">Faixas da tabela progressiva do IRRF</caption>
+          <caption className="sr-only">Faixas da tabela progressiva do IR</caption>
           <thead className="text-xs text-gray-500 uppercase bg-gray-50/50 border-b border-gray-100">
             <tr>
               <th scope="col" className="px-4 py-3 font-medium">Faixa</th>

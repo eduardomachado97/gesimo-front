@@ -1,10 +1,11 @@
 import { numeroParaCampo, paraNumero } from "./formatacao";
 
-// Lógica pura do formulário de tabela IRRF (sem React), espelhando as regras do backend
+// Lógica pura do formulário de tabela IR (sem React), espelhando as regras do backend
 // (microsservico-imoveis/src/modules/irrf/calculo/validar-tabela.ts) para o usuário ver os problemas
 // antes de enviar. O backend continua sendo quem decide.
 
 export const ROTULOS_SITUACAO = { VIGENTE: "Vigente", FUTURA: "Futura", ENCERRADA: "Encerrada" };
+export const ROTULOS_TIPO_PESSOA = { FISICA: "Pessoa Física", JURIDICA: "Pessoa Jurídica" };
 
 // "01/05/2025 até 31/12/2025" ou "01/05/2025 em diante"
 export function descreverVigencia(tabela, formatarData) {
@@ -16,6 +17,7 @@ export function descreverVigencia(tabela, formatarData) {
 export const faixaVazia = () => ({ valorAte: "", aliquota: "", parcelaADeduzir: "" });
 
 export const formVazio = () => ({
+  tipoPessoa: "FISICA",
   vigenciaInicio: "",
   descricao: "",
   deducaoDependente: "",
@@ -28,6 +30,9 @@ export const formVazio = () => ({
 // "comoNova" limpa vigência e descrição, para criar uma versão nova a partir de outra já cadastrada.
 export function tabelaParaForm(tabela, { comoNova = false } = {}) {
   return {
+    // Tipo de pessoa não é um dado "desta versão" (como vigência/descrição) — é a linha do tempo à
+    // qual a tabela pertence, por isso continua igual mesmo criando uma nova versão a partir desta.
+    tipoPessoa: tabela.tipoPessoa || "FISICA",
     vigenciaInicio: comoNova ? "" : tabela.vigenciaInicio,
     descricao: comoNova ? "" : tabela.descricao || "",
     deducaoDependente: numeroParaCampo(tabela.deducaoDependente),
@@ -124,6 +129,7 @@ export function validarForm(form) {
 // Estado do formulário -> corpo aceito pela API
 export function formParaPayload(form) {
   return {
+    tipoPessoa: form.tipoPessoa,
     vigenciaInicio: form.vigenciaInicio,
     descricao: form.descricao.trim() || undefined,
     deducaoDependente: paraNumero(form.deducaoDependente),
