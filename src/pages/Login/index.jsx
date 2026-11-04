@@ -83,7 +83,7 @@ export default function Login() {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-white">
+    <div className="relative flex h-screen w-screen bg-white">
       {/* Coluna Esquerda: Imagem */}
       <div className={`w-1/2 h-full ${estilos.fundoImagem}`}></div>
 
@@ -199,6 +199,12 @@ export default function Login() {
           </form>
         </div>
       </div>
+
+      {window.gesimoDesktop && window.gesimoVersao && (
+        <span className="absolute bottom-3 right-4 text-xs text-gray-400">
+          Versão {window.gesimoVersao}
+        </span>
+      )}
     </div>
   );
 }

@@ -10,6 +10,9 @@ export default function Footer() {
         <span>GESIMO</span>
       </div>
       <p className="text-xs text-gray-400">© 2026, Eduardo Oliveira</p>
+      {window.gesimoDesktop && window.gesimoVersao && (
+        <p className="text-xs text-gray-300">Versão {window.gesimoVersao}</p>
+      )}
     </footer>
   );
 }
