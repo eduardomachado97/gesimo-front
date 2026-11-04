@@ -52,7 +52,7 @@ export function estadoInicial(preparacao) {
   };
 }
 
-function validarDespesaNova(despesa, indice) {
+export function validarDespesaNova(despesa, indice) {
   const erros = [];
   if (!despesa.descricao.trim()) erros.push(`Descrição da despesa extra ${indice + 1} é obrigatória.`);
   if (!Number.isFinite(paraNumero(despesa.valor)) || paraNumero(despesa.valor) <= 0) {
@@ -74,6 +74,11 @@ function validarAjuste(ajuste, indice) {
   }
   return erros;
 }
+
+// Alguma despesa nova tem conteúdo digitado (ainda que incompleto)? Usado para decidir se vale
+// perguntar ao usuário antes de descartar ao fechar o modal.
+export const temDespesaNovaComConteudo = (despesasNovas) =>
+  despesasNovas.some((d) => d.descricao.trim() !== "" || String(d.valor).trim() !== "");
 
 export function validarModal(estado) {
   const erros = [];
@@ -118,6 +123,7 @@ export function montarPayload({ idImovel, anoMes, proprietariosComNome, estado }
       idLocador: Number(p.idLocador),
       nome: p.nome,
       documento: p.documento || undefined,
+      tipoPessoa: p.tipoPessoa || "FISICA",
       numeroDependentes: Number(estado.proprietariosExtra[String(p.idLocador)]?.numeroDependentes || 0),
     })),
     ...(despesasExtras.length > 0 && { despesasExtras }),

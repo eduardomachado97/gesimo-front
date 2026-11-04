@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, FileText, Plus, Receipt, Calculator } from 'lucide-react';
 import Sidebar from '../../components/Sidebar';
@@ -27,6 +27,7 @@ export default function DetalhesLocatario() {
   const [modalEdicaoAberto, setModalEdicaoAberto] = useState(isEditInit);
   const [modalVincularAberto, setModalVincularAberto] = useState(false);
   const [modalMemoriaAberto, setModalMemoriaAberto] = useState(false);
+  const modalMemoriaRef = useRef(null);
   const [modalReciboAberto, setModalReciboAberto] = useState(false);
   const [contratos, setContratos] = useState([]);
 
@@ -276,11 +277,12 @@ export default function DetalhesLocatario() {
       {modalMemoriaAberto && contratosAtivos.length > 0 && (
         <ModalContainer
           isOpen
-          onClose={() => setModalMemoriaAberto(false)}
+          onClose={() => modalMemoriaRef.current?.solicitarFechar()}
           title="Gerar Memória de Cálculo"
           largura="max-w-4xl"
         >
           <ModalGerarMemoriaCalculo
+            ref={modalMemoriaRef}
             imovelId={contratosAtivos[0].idImovel}
             onClose={() => setModalMemoriaAberto(false)}
           />

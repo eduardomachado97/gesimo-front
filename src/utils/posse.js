@@ -9,6 +9,13 @@ export function documentoDoLocador(locador) {
   return locador?.cpf || locador?.cnpj || "";
 }
 
+// O cadastro de locador não tem um campo "tipoPessoa" explícito — PJ se reconhece pela presença de
+// cnpj/razaoSocial (ver nomeDoLocador/documentoDoLocador acima, mesmo critério). Usado para escolher
+// a tabela de IR (PF/PJ) ao calcular o IRRF na Memória de Cálculo.
+export function tipoPessoaDoLocador(locador) {
+  return locador?.cnpj || locador?.razaoSocial ? "JURIDICA" : "FISICA";
+}
+
 export function documentoDoLocatario(locatario) {
   return locatario?.pessoaFisica?.cpf || locatario?.pessoaJuridica?.cnpj || locatario?.cpf || locatario?.cnpj || "";
 }

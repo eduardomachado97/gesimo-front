@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { UploadCloud, FileText, FileWarning, Edit, MapPin, ArrowLeft, Trash2, AlertCircle, AlertTriangle, CheckCircle2, UserPlus, Calculator } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
@@ -50,6 +50,7 @@ export default function DetalhesImovel() {
   const [modalDespesaAberto, setModalDespesaAberto] = useState(false);
   const [modalPosseAberto, setModalPosseAberto] = useState(false);
   const [modalMemoriaAberto, setModalMemoriaAberto] = useState(false);
+  const modalMemoriaRef = useRef(null);
   const [modalInformeAberto, setModalInformeAberto] = useState(false);
   const [contratos, setContratos] = useState([]);
   const [contratoEmEdicao, setContratoEmEdicao] = useState(null);
@@ -956,11 +957,12 @@ export default function DetalhesImovel() {
       {modalMemoriaAberto && (
         <ModalContainer
           isOpen
-          onClose={() => setModalMemoriaAberto(false)}
+          onClose={() => modalMemoriaRef.current?.solicitarFechar()}
           title="Gerar Memória de Cálculo"
           largura="max-w-4xl"
         >
           <ModalGerarMemoriaCalculo
+            ref={modalMemoriaRef}
             imovelId={imovel.id}
             onClose={() => setModalMemoriaAberto(false)}
             onGerado={recarregarDespesas}

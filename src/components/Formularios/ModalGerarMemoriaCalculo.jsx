@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Download, AlertTriangle } from "lucide-react";
 import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
@@ -9,9 +9,10 @@ import {
   gerarMemoriaCalculo,
   baixarMemoriaCalculoExcel,
 } from "../../services/memoriaCalculo";
+import { criarDespesa } from "../../services/despesas";
 import { listarContasBancarias, buscarContaBancariaPadrao } from "../../services/contaBancaria";
-import { nomeDoLocador } from "../../utils/posse";
-import { formatarMoeda, formatarData } from "../../utils/formatacao";
+import { nomeDoLocador, tipoPessoaDoLocador } from "../../utils/posse";
+import { formatarMoeda, formatarData, paraNumero } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
 import { baixarBlob } from "../../utils/download";
 import {
@@ -20,6 +21,8 @@ import {
   estaNoMesDeReajuste,
   estadoInicial,
   validarModal,
+  validarDespesaNova,
+  temDespesaNovaComConteudo,
   montarPayload,
   novaDespesaExtraVazia,
   novoAjusteManualVazio,
@@ -29,64 +32,93 @@ import {
 const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
 const rotuloTipoDespesa = (tipo) => TIPOS_DESPESA.find((t) => t.value === tipo)?.label || tipo;
 
-export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }) {
+const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }, ref) {
   const [anoMes, setAnoMes] = useState(mesAtual());
   const [preparacao, setPreparacao] = useState(null);
   const [nomesLocadores, setNomesLocadores] = useState({});
+  const [tiposPessoaLocadores, setTiposPessoaLocadores] = useState({});
   const [contas, setContas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState(null);
   const [estado, setEstado] = useState(null);
   const [mostrarFormReajuste, setMostrarFormReajuste] = useState(false);
   const [gerando, setGerando] = useState(false);
+  const [salvandoDespesas, setSalvandoDespesas] = useState(false);
   const [errosValidacao, setErrosValidacao] = useState([]);
   const [erroGeracao, setErroGeracao] = useState(null);
+  const [avisoTabelaIrAusente, setAvisoTabelaIrAusente] = useState(false);
 
   // Contas bancárias: carregadas uma vez (não dependem do mês escolhido)
   useEffect(() => {
     listarContasBancarias().then(setContas).catch((e) => console.error("Erro ao carregar contas bancárias:", e));
   }, []);
 
-  // Preparação: recarrega sempre que o mês escolhido muda
-  useEffect(() => {
-    let ativo = true;
-    setCarregando(true);
-    setErroCarga(null);
+  // Busca os dados de preparação do mês escolhido. "resetarEstado" controla se as escolhas do
+  // usuário (despesas marcadas, ajustes, conta, etc.) são descartadas — sim na primeira carga do
+  // mês, não ao só atualizar "despesas em aberto" depois de salvar uma despesa avulsa.
+  // "tokenCarregamento" descarta respostas antigas se o mês for trocado de novo antes de a anterior voltar.
+  const tokenCarregamento = useRef(0);
+  const carregarPreparacao = useCallback(
+    async ({ resetarEstado } = { resetarEstado: true }) => {
+      const meuToken = ++tokenCarregamento.current;
+      setCarregando(true);
+      setErroCarga(null);
 
-    prepararMemoriaCalculo(imovelId, competenciaParaData(anoMes))
-      .then(async (dados) => {
-        if (!ativo) return;
+      try {
+        const dados = await prepararMemoriaCalculo(imovelId, competenciaParaData(anoMes));
+        if (meuToken !== tokenCarregamento.current) return null;
+
         setPreparacao(dados);
-        setEstado(estadoInicial(dados));
-        setMostrarFormReajuste(false);
+        if (resetarEstado) {
+          setEstado(estadoInicial(dados));
+          setMostrarFormReajuste(false);
+        }
 
-        // Resolve os nomes dos proprietários (mesmo padrão já usado em Imoveis/detalhes.jsx)
+        // Resolve nome e tipo de pessoa (PF/PJ, pra escolher a tabela de IR certa) dos proprietários
+        // (mesmo padrão já usado em Imoveis/detalhes.jsx)
         const pares = await Promise.all(
           (dados.proprietarios ?? []).map(async (p) => {
             try {
               const resposta = await api.get(`/locadores/${p.idLocador}`);
-              return [String(p.idLocador), nomeDoLocador(resposta.data?.data || resposta.data)];
+              const locador = resposta.data?.data || resposta.data;
+              return [String(p.idLocador), { nome: nomeDoLocador(locador), tipoPessoa: tipoPessoaDoLocador(locador) }];
             } catch {
-              return [String(p.idLocador), `Locador #${p.idLocador}`];
+              return [String(p.idLocador), { nome: `Locador #${p.idLocador}`, tipoPessoa: "FISICA" }];
             }
           }),
         );
-        if (ativo) setNomesLocadores(Object.fromEntries(pares));
-      })
-      .catch((e) => {
-        console.error("Erro ao preparar a memória de cálculo:", e);
-        if (ativo) setErroCarga(mensagemDeErro(e, "Erro ao carregar os dados do imóvel."));
-      })
-      .finally(() => ativo && setCarregando(false));
+        if (meuToken === tokenCarregamento.current) {
+          setNomesLocadores(Object.fromEntries(pares.map(([id, info]) => [id, info.nome])));
+          setTiposPessoaLocadores(Object.fromEntries(pares.map(([id, info]) => [id, info.tipoPessoa])));
+        }
 
-    return () => {
-      ativo = false;
-    };
-  }, [imovelId, anoMes]);
+        return dados;
+      } catch (e) {
+        if (meuToken === tokenCarregamento.current) {
+          console.error("Erro ao preparar a memória de cálculo:", e);
+          setErroCarga(mensagemDeErro(e, "Erro ao carregar os dados do imóvel."));
+        }
+        throw e;
+      } finally {
+        if (meuToken === tokenCarregamento.current) setCarregando(false);
+      }
+    },
+    [imovelId, anoMes],
+  );
+
+  // Preparação: recarrega do zero sempre que o mês escolhido muda
+  useEffect(() => {
+    carregarPreparacao({ resetarEstado: true }).catch(() => {});
+  }, [carregarPreparacao]);
 
   const proprietariosComNome = useMemo(
-    () => (preparacao?.proprietarios ?? []).map((p) => ({ idLocador: p.idLocador, nome: nomesLocadores[String(p.idLocador)] || `Locador #${p.idLocador}` })),
-    [preparacao, nomesLocadores],
+    () =>
+      (preparacao?.proprietarios ?? []).map((p) => ({
+        idLocador: p.idLocador,
+        nome: nomesLocadores[String(p.idLocador)] || `Locador #${p.idLocador}`,
+        tipoPessoa: tiposPessoaLocadores[String(p.idLocador)] || "FISICA",
+      })),
+    [preparacao, nomesLocadores, tiposPessoaLocadores],
   );
 
   const atualizarEstado = (campo, valor) => setEstado((atual) => ({ ...atual, [campo]: valor }));
@@ -140,6 +172,66 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
   const atualizarDespesaNova = (indice, campos) =>
     atualizarEstado("despesasNovas", estado.despesasNovas.map((d, i) => (i === indice ? { ...d, ...campos } : d)));
 
+  // Persiste as despesas extras já digitadas (POST /imoveis/despesas, uma por vez — mesmo endpoint
+  // usado por FormularioDespesas.jsx), independente de a memória de cálculo em si ser gerada.
+  // Quem não passar a validação é mantida na lista (pro usuário corrigir); as que forem salvas
+  // somem da lista e passam a aparecer em "Despesas em aberto" (recarregado abaixo).
+  const salvarDespesasNovasAgora = async () => {
+    if (!estado || estado.despesasNovas.length === 0) return true;
+
+    const validas = [];
+    const erros = [];
+    estado.despesasNovas.forEach((despesa, indice) => {
+      const errosDaDespesa = validarDespesaNova(despesa, indice);
+      if (errosDaDespesa.length === 0) validas.push(despesa);
+      else erros.push(...errosDaDespesa);
+    });
+
+    if (validas.length === 0) {
+      setErrosValidacao(erros);
+      return false;
+    }
+
+    setSalvandoDespesas(true);
+    try {
+      for (const despesa of validas) {
+        await criarDespesa({
+          idContratoLocacao: Number(preparacao.contratoAtivo.id),
+          descricao: despesa.descricao.trim(),
+          valor: paraNumero(despesa.valor),
+          tipo: despesa.tipo,
+          dataVencimento: despesa.dataVencimento,
+        });
+      }
+
+      atualizarEstado("despesasNovas", estado.despesasNovas.filter((d) => !validas.includes(d)));
+      setErrosValidacao(erros);
+      await carregarPreparacao({ resetarEstado: false });
+      return erros.length === 0;
+    } catch (e) {
+      console.error("Erro ao salvar despesa(s) avulsa(s):", e);
+      setErrosValidacao([mensagemDeErro(e, "Erro ao salvar as despesas.")]);
+      return false;
+    } finally {
+      setSalvandoDespesas(false);
+    }
+  };
+
+  // Intercepta QUALQUER forma de fechar o modal (botão "Cancelar" aqui dentro e o X do
+  // ModalContainer, exposto via ref ao componente pai) — se houver despesa extra digitada e não
+  // salva, pergunta antes de descartar.
+  const fecharComConfirmacao = async () => {
+    if (estado && temDespesaNovaComConteudo(estado.despesasNovas)) {
+      const confirmarSalvar = window.confirm(
+        "Você tem despesas digitadas que ainda não foram salvas. Deseja salvá-las antes de fechar?",
+      );
+      if (confirmarSalvar) await salvarDespesasNovasAgora();
+    }
+    onClose();
+  };
+
+  useImperativeHandle(ref, () => ({ solicitarFechar: fecharComConfirmacao }));
+
   const adicionarAjuste = () => atualizarEstado("ajustesManuais", [...estado.ajustesManuais, novoAjusteManualVazio()]);
   const removerAjuste = (indice) => atualizarEstado("ajustesManuais", estado.ajustesManuais.filter((_, i) => i !== indice));
   const atualizarAjuste = (indice, campos) =>
@@ -184,7 +276,11 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
       const { blob, nomeArquivo } = await baixarMemoriaCalculoExcel(memoria.id);
       baixarBlob(blob, nomeArquivo);
       onGerado?.();
-      onClose();
+
+      // Sem tabela de IR vigente, a geração não é bloqueada (pode até ser isento) — mas o modal fica
+      // aberto com o aviso em vez de fechar direto, pra garantir que o usuário realmente veja isso.
+      if (memoria.tabelaIrAusente) setAvisoTabelaIrAusente(true);
+      else onClose();
     } catch (e) {
       console.error("Erro ao gerar a memória de cálculo:", e);
       setErroGeracao(mensagemDeErro(e, "Erro ao gerar a memória de cálculo."));
@@ -286,7 +382,7 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
                     {formatarMoeda((contratoAtivo.valorAluguel * p.percentualParticipacao) / 100)})
                   </span>
                   <label className="flex items-center gap-2 text-xs text-gray-500 shrink-0">
-                    Dependentes (IRRF)
+                    Dependentes (IR)
                     <input
                       type="number"
                       min={0}
@@ -300,7 +396,7 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
               ))}
             </div>
             <p className="mt-2 text-xs text-gray-400">
-              O nº de dependentes só define o IRRF de cada locador, exibido na memória como retenção a
+              O nº de dependentes só define o IR de cada locador, exibido na memória como retenção a
               aplicar no repasse — o valor cobrado do locatário não é reduzido por ele.
             </p>
           </section>
@@ -432,6 +528,13 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
                 </div>
               ))}
             </div>
+            {estado?.despesasNovas.length > 0 && (
+              <div className="mt-3 flex justify-end">
+                <Button variant="outline" type="button" onClick={salvarDespesasNovasAgora} disabled={salvandoDespesas}>
+                  {salvandoDespesas ? "Salvando..." : "Salvar despesa(s) agora"}
+                </Button>
+              </div>
+            )}
           </section>
 
           <section>
@@ -515,16 +618,35 @@ export default function ModalGerarMemoriaCalculo({ imovelId, onClose, onGerado }
             </div>
           )}
 
+          {avisoTabelaIrAusente && (
+            <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 flex items-center gap-2 text-sm text-amber-800">
+              <AlertTriangle size={16} className="shrink-0" />
+              A memória foi gerada e o Excel já foi baixado, mas não há tabela de IR de referência
+              cadastrada para esta competência — o I.R.P.F. não foi calculado (pode ser que o aluguel
+              seja isento; isso não bloqueia a geração do documento).
+            </div>
+          )}
+
           <div className="pt-4 flex justify-end gap-3 border-t">
-            <Button variant="secondary" type="button" onClick={onClose} disabled={gerando}>
-              Cancelar
-            </Button>
-            <Button variant="primary" type="button" onClick={gerarEBaixar} disabled={gerando}>
-              {gerando ? "Gerando..." : "Gerar e baixar Excel"}
-            </Button>
+            {avisoTabelaIrAusente ? (
+              <Button variant="primary" type="button" onClick={onClose}>
+                Entendi, fechar
+              </Button>
+            ) : (
+              <>
+                <Button variant="secondary" type="button" onClick={fecharComConfirmacao} disabled={gerando}>
+                  Cancelar
+                </Button>
+                <Button variant="primary" type="button" onClick={gerarEBaixar} disabled={gerando}>
+                  {gerando ? "Gerando..." : "Gerar e baixar Excel"}
+                </Button>
+              </>
+            )}
           </div>
         </>
       )}
     </div>
   );
-}
+});
+
+export default ModalGerarMemoriaCalculo;
