@@ -5,6 +5,19 @@ import CampoDecimal from "../CampoDecimal";
 import { Search } from "lucide-react";
 import { enderecoDoImovel, mensagemDeErro, nomeDoLocador, nomeDoLocatario, formatarPercentual } from "../../utils/posse";
 
+const MESES_POR_PERIODICIDADE = { MENSAL: 1, SEMESTRAL: 6, ANUAL: 12 };
+
+// Soma `quantidadeMeses` a um "YYYY-MM" e devolve outro "YYYY-MM" (sem lib de datas: é só
+// aritmética de ano/mês, convertendo pra um total de meses e voltando).
+function somarMeses(anoMes, quantidadeMeses) {
+  if (!anoMes) return "";
+  const [anoStr, mesStr] = anoMes.split("-");
+  const totalMeses = Number(anoStr) * 12 + (Number(mesStr) - 1) + quantidadeMeses;
+  const anoResultado = Math.floor(totalMeses / 12);
+  const mesResultado = (totalMeses % 12) + 1;
+  return `${anoResultado}-${String(mesResultado).padStart(2, "0")}`;
+}
+
 // ==========================================
 // SUBCOMPONENTE: BUSCADOR COM FILTRO LOCAL
 // ==========================================
@@ -124,7 +137,9 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
     idLocatario: contrato?.idLocatario?.toString() || (locatarioFixo ? String(locatarioFixo.id) : ""),
     dataInicio: contrato?.dataInicio ? contrato.dataInicio.slice(0, 10) : "",
     dataFim: contrato?.dataFim ? contrato.dataFim.slice(0, 10) : "",
-    dataReajuste: contrato?.dataReajuste ? contrato.dataReajuste.slice(0, 10) : "",
+    // Só mês/ano importam de verdade pro reajuste — o dia é sempre salvo como 1º (ver backend).
+    dataReajuste: contrato?.dataReajuste ? contrato.dataReajuste.slice(0, 7) : "",
+    periodicidade: contrato?.periodicidade || "ANUAL",
     valorAluguel: contrato?.valorAluguel ?? "",
     comissaoPercentual: contrato?.comissao
       ? String(Number(contrato.comissao) * 100)
@@ -132,6 +147,26 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
   });
 
   const [arquivoSelecionado, setArquivoSelecionado] = useState(null);
+
+  // Em modo edição o mês de reajuste já vem preenchido com o valor real do contrato e não deve
+  // ser recalculado sozinho (evitaria sobrescrever um contrato de verdade). Em modo criação, o
+  // campo começa "não tocado" e se auto-preenche até o usuário editá-lo manualmente.
+  const [reajusteTocadoManualmente, setReajusteTocadoManualmente] = useState(modoEdicao);
+
+  // Default do mês de reajuste = mês de início + 1/6/12 meses conforme a periodicidade — só
+  // enquanto o usuário não tiver editado o campo manualmente.
+  useEffect(() => {
+    if (reajusteTocadoManualmente) return;
+    if (!formData.dataInicio) return;
+
+    const mesInicio = formData.dataInicio.slice(0, 7);
+    const quantidadeMeses = MESES_POR_PERIODICIDADE[formData.periodicidade] ?? 12;
+    const novoMesReajuste = somarMeses(mesInicio, quantidadeMeses);
+
+    setFormData((prev) =>
+      prev.dataReajuste === novoMesReajuste ? prev : { ...prev, dataReajuste: novoMesReajuste },
+    );
+  }, [formData.dataInicio, formData.periodicidade, reajusteTocadoManualmente]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -200,7 +235,8 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
             {
               dataInicio: formData.dataInicio,
               dataFim: formData.dataFim || undefined,
-              dataReajuste: formData.dataReajuste || undefined,
+              dataReajuste: formData.dataReajuste ? `${formData.dataReajuste}-01` : undefined,
+              periodicidade: formData.periodicidade,
               valorAluguel: Number(formData.valorAluguel),
               comissao,
             },
@@ -229,7 +265,8 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
         idLocatario: Number(formData.idLocatario),
         dataInicio: formData.dataInicio,
         dataFim: formData.dataFim || undefined,
-        dataReajuste: formData.dataReajuste || undefined,
+        dataReajuste: formData.dataReajuste ? `${formData.dataReajuste}-01` : undefined,
+        periodicidade: formData.periodicidade,
         valorAluguel: Number(formData.valorAluguel),
         comissao,
       };
@@ -393,15 +430,34 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
 
         <div>
           <label className="block text-sm text-gray-700 mb-1">
-            Data Reajuste (Opcional)
+            Mês de Reajuste (Opcional)
           </label>
           <input
-            type="date"
+            type="month"
             name="dataReajuste"
             value={formData.dataReajuste}
-            onChange={handleChange}
+            onChange={(e) => {
+              setReajusteTocadoManualmente(true);
+              handleChange(e);
+            }}
             className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm text-gray-700 mb-1">
+            Periodicidade do Reajuste
+          </label>
+          <select
+            name="periodicidade"
+            value={formData.periodicidade}
+            onChange={handleChange}
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
+          >
+            <option value="MENSAL">Mensal</option>
+            <option value="SEMESTRAL">Semestral</option>
+            <option value="ANUAL">Anual</option>
+          </select>
         </div>
 
         <div>
