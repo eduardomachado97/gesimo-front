@@ -13,6 +13,7 @@ import Breadcrumbs from "../../components/Breadcrumbs";
 import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 
 import { api } from "../../services/api";
+import { mensagemDeErro } from "../../utils/erros";
 
 export default function Locatarios() {
   const [menuAberto, setMenuAberto] = useState(() => {
@@ -57,7 +58,7 @@ export default function Locatarios() {
         carregarLocatarios();
       } catch (erro) {
         console.error("Erro ao inativar locatário:", erro);
-        alert("Erro ao inativar locatário");
+        alert(mensagemDeErro(erro, "Erro ao inativar o locatário."));
       }
     }
   };
@@ -72,7 +73,7 @@ export default function Locatarios() {
         carregarLocatarios();
       } catch (erro) {
         console.error("Erro ao apagar locatário permanentemente:", erro);
-        alert("Erro ao apagar locatário permanentemente");
+        alert(mensagemDeErro(erro, "Erro ao apagar o locatário permanentemente."));
       }
     }
   };

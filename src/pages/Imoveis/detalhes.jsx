@@ -202,7 +202,7 @@ export default function DetalhesImovel() {
         navigate('/imoveis');
       } catch (erro) {
         console.error("Erro ao apagar imóvel:", erro);
-        alert("Erro ao apagar imóvel");
+        alert(mensagemDeErro(erro, "Erro ao apagar o imóvel."));
       }
     }
   };
@@ -217,7 +217,7 @@ export default function DetalhesImovel() {
         navigate('/imoveis');
       } catch (erro) {
         console.error("Erro ao apagar imóvel permanentemente:", erro);
-        alert("Erro ao apagar imóvel permanentemente");
+        alert(mensagemDeErro(erro, "Erro ao apagar o imóvel permanentemente."));
       }
     }
   };

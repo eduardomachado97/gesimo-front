@@ -14,6 +14,7 @@ import Breadcrumbs from "../../components/Breadcrumbs";
 import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { correspondeABusca } from "../../utils/busca";
+import { mensagemDeErro } from "../../utils/erros";
 
 export default function Locadores() {
   const [menuAberto, setMenuAberto] = useState(() => {
@@ -41,7 +42,7 @@ export default function Locadores() {
         carregarLocadores();
       } catch (erro) {
         console.error("Erro ao apagar locador:", erro);
-        alert("Erro ao apagar locador");
+        alert(mensagemDeErro(erro, "Erro ao apagar o locador."));
       }
     }
   };
@@ -56,7 +57,7 @@ export default function Locadores() {
         carregarLocadores();
       } catch (erro) {
         console.error("Erro ao apagar locador permanentemente:", erro);
-        alert("Erro ao apagar locador permanentemente");
+        alert(mensagemDeErro(erro, "Erro ao apagar o locador permanentemente."));
       }
     }
   };

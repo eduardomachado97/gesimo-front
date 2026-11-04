@@ -216,7 +216,7 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
     } catch (error) {
       console.error("🚨 ERRO DO BACK-END:");
       console.error(error.response?.data);
-      alert(mensagemDeErro(error, "Ocorreu um erro ao salvar o imóvel. Verifique o console."));
+      alert(mensagemDeErro(error, "Ocorreu um erro ao salvar o imóvel. Tente novamente."));
     } finally {
       setLoading(false);
       setModalPosseAberto(false);

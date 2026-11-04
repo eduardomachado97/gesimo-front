@@ -15,6 +15,7 @@ import Breadcrumbs from "../../components/Breadcrumbs";
 import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { correspondeABusca } from "../../utils/busca";
+import { mensagemDeErro } from "../../utils/erros";
 
 export default function Imoveis() {
   const navigate = useNavigate();
@@ -42,7 +43,7 @@ export default function Imoveis() {
         carregarImoveis();
       } catch (erro) {
         console.error("Erro ao apagar imóvel:", erro);
-        alert("Erro ao apagar imóvel");
+        alert(mensagemDeErro(erro, "Erro ao apagar o imóvel."));
       }
     }
   };
@@ -57,7 +58,7 @@ export default function Imoveis() {
         carregarImoveis();
       } catch (erro) {
         console.error("Erro ao apagar imóvel permanentemente:", erro);
-        alert("Erro ao apagar imóvel permanentemente");
+        alert(mensagemDeErro(erro, "Erro ao apagar o imóvel permanentemente."));
       }
     }
   };

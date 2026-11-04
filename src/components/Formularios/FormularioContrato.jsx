@@ -269,7 +269,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
       onSuccess();
     } catch (erro) {
       console.error("Erro ao salvar contrato:", erro);
-      alert(mensagemDeErro(erro, "Houve um erro. Verifique o console."));
+      alert(mensagemDeErro(erro, "Erro ao salvar o contrato. Tente novamente."));
     }
   };
   return (

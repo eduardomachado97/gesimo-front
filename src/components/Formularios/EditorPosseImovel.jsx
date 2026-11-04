@@ -30,7 +30,7 @@ export default function EditorPosseImovel({
       onSuccess();
     } catch (erro) {
       console.error("Erro ao salvar proprietários do imóvel:", erro);
-      alert(mensagemDeErro(erro, "Erro ao salvar a posse do imóvel. Verifique o console."));
+      alert(mensagemDeErro(erro, "Erro ao salvar a posse do imóvel. Tente novamente."));
       setModalPosseAberto(false);
     } finally {
       setLoading(false);

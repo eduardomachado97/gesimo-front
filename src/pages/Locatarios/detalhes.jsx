@@ -14,6 +14,7 @@ import Breadcrumbs from '../../components/Breadcrumbs';
 import { ITEM_DASHBOARD } from '../../utils/breadcrumbs';
 import { api } from '../../services/api';
 import { enderecoDoImovel, nomeDoLocatario } from '../../utils/posse';
+import { mensagemDeErro } from '../../utils/erros';
 
 export default function DetalhesLocatario() {
   const { id } = useParams();
@@ -85,7 +86,7 @@ export default function DetalhesLocatario() {
         navigate('/locatarios');
       } catch (erro) {
         console.error("Erro ao apagar locatário:", erro);
-        alert("Erro ao apagar locatário");
+        alert(mensagemDeErro(erro, "Erro ao apagar o locatário."));
       }
     }
   };
@@ -100,7 +101,7 @@ export default function DetalhesLocatario() {
         navigate('/locatarios');
       } catch (erro) {
         console.error("Erro ao apagar locatário permanentemente:", erro);
-        alert("Erro ao apagar locatário permanentemente");
+        alert(mensagemDeErro(erro, "Erro ao apagar o locatário permanentemente."));
       }
     }
   };

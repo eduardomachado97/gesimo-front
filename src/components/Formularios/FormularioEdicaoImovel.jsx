@@ -84,7 +84,7 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
       onClose();
     } catch (erro) {
       console.error("Erro ao atualizar imóvel:", erro);
-      alert(mensagemDeErro(erro, "Erro ao salvar as informações. Verifique o console."));
+      alert(mensagemDeErro(erro, "Erro ao salvar as informações. Tente novamente."));
     } finally {
       setLoading(false);
       setModalPosseAberto(false);

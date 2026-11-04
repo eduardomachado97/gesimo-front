@@ -174,7 +174,7 @@ export default function DetalhesLocador() {
         navigate('/locadores');
       } catch (erro) {
         console.error("Erro ao apagar locador:", erro);
-        alert("Erro ao apagar locador");
+        alert(mensagemDeErro(erro, "Erro ao apagar o locador."));
       }
     }
   };
@@ -189,7 +189,7 @@ export default function DetalhesLocador() {
         navigate('/locadores');
       } catch (erro) {
         console.error("Erro ao apagar locador permanentemente:", erro);
-        alert("Erro ao apagar locador permanentemente");
+        alert(mensagemDeErro(erro, "Erro ao apagar o locador permanentemente."));
       }
     }
   };

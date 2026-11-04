@@ -6,6 +6,7 @@ import { dividirEmParcelas, formatarDataISO, NUMERO_MINIMO_PARCELAS, NUMERO_MAXI
 import { formatarData, formatarMoeda, numeroParaCampo, paraNumero } from "../../utils/formatacao";
 import CampoDecimal from "../CampoDecimal";
 import Button from "../Button";
+import { mensagemDeErro } from "../../utils/erros";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none";
 
@@ -191,7 +192,7 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
       onSuccess();
     } catch (erroRequisicao) {
       console.error("Erro ao criar despesa:", erroRequisicao);
-      setErro(erroRequisicao.response?.data?.message || "Houve um erro ao salvar a despesa.");
+      setErro(mensagemDeErro(erroRequisicao, "Houve um erro ao salvar a despesa."));
     } finally {
       setEnviando(false);
     }

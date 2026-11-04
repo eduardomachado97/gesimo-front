@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Button from "../Button";
 import { api } from "../../services/api";
+import { mensagemDeErro } from "../../utils/erros";
 
 // Adicionamos a lógica visual para quando o campo estiver desabilitado (disabled)
 const InputGroup = ({
@@ -34,6 +35,7 @@ export default function FormularioLocatario({ onClose, onSuccess, initialData })
   const [tipoPessoa, setTipoPessoa] = useState("FISICA");
   const [loading, setLoading] = useState(false);
   const [enderecoBloqueado, setEnderecoBloqueado] = useState(false); // Controla o bloqueio
+  const [erro, setErro] = useState(null);
 
   // Separamos logradouro, numero e complemento
   const [formData, setFormData] = useState({
@@ -132,6 +134,7 @@ export default function FormularioLocatario({ onClose, onSuccess, initialData })
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErro(null);
     setLoading(true);
 
     try {
@@ -178,13 +181,8 @@ export default function FormularioLocatario({ onClose, onSuccess, initialData })
       onSuccess();
       onClose();
     } catch (error) {
-      // 👇 MUDAMOS AQUI PARA VER A RESPOSTA EXATA DO NESTJS
-      console.error("🚨 ERRO 400 DO BACK-END:");
-      console.error(error.response?.data);
-
-      alert(
-        "Ocorreu um erro ao tentar salvar o locatário. Olhe o console (F12) para detalhes.",
-      );
+      console.error("Erro ao salvar locatário:", error.response?.data || error);
+      setErro(mensagemDeErro(error, "Erro ao salvar o locatário."));
     } finally {
       setLoading(false);
     }
@@ -420,6 +418,12 @@ export default function FormularioLocatario({ onClose, onSuccess, initialData })
           </div>
         </div>
       </div>
+
+      {erro && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {erro}
+        </div>
+      )}
 
       <div className="flex justify-end gap-3 pt-4 border-t mt-2">
         <Button

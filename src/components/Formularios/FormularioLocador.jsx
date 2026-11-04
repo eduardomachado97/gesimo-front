@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Button from "../Button";
 import { api } from "../../services/api";
+import { mensagemDeErro } from "../../utils/erros";
 
 const InputGroup = ({
   label,
@@ -34,9 +35,11 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
   const [tipoPessoa, setTipoPessoa] = useState("FISICA");
   const [loading, setLoading] = useState(false);
   const [enderecoBloqueado, setEnderecoBloqueado] = useState(false);
+  const [erro, setErro] = useState(null);
 
   const [formData, setFormData] = useState({
     email: "",
+    telefone: "",
     cep: "",
     logradouro: "",
     numero: "",
@@ -59,6 +62,7 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
 
       setFormData({
         email: initialData.email || "",
+        telefone: initialData.telefone || "",
         cep: initialData.endereco?.cep || "",
         logradouro: initialData.endereco?.logradouro || "",
         numero: initialData.endereco?.numero || "",
@@ -123,12 +127,14 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErro(null);
     setLoading(true);
 
     try {
       const payload = {
         tipoPessoa,
         email: formData.email,
+        telefone: formData.telefone || undefined,
         endereco: {
           cep: formData.cep,
           logradouro: formData.logradouro,
@@ -166,7 +172,7 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
       onClose();
     } catch (error) {
       console.error("Erro ao salvar locador:", error.response?.data || error);
-      alert("Erro ao salvar locador. Verifique os dados.");
+      setErro(mensagemDeErro(error, "Erro ao salvar o locador."));
     } finally {
       setLoading(false);
     }
@@ -276,6 +282,13 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
             required
             placeholder="email@exemplo.com"
           />
+          <InputGroup
+            label="Telefone"
+            name="telefone"
+            value={formData.telefone}
+            onChange={handleChange}
+            placeholder="(11) 91234-5678"
+          />
         </div>
       </div>
 
@@ -358,6 +371,12 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
           </div>
         </div>
       </div>
+
+      {erro && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {erro}
+        </div>
+      )}
 
       <div className="flex justify-end gap-3 pt-4 border-t mt-2">
         <Button
