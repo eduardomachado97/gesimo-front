@@ -1,6 +1,7 @@
 // src/components/Formularios/FormularioLocador.jsx
 import React, { useState, useEffect } from "react";
 import Button from "../Button";
+import CampoCpfCnpj from "../CampoCpfCnpj";
 import { api } from "../../services/api";
 import { mensagemDeErro } from "../../utils/erros";
 
@@ -228,14 +229,18 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
                   placeholder="Ex: João da Silva"
                 />
               </div>
-              <InputGroup
-                label="CPF"
-                name="cpf"
-                value={formData.cpf}
-                onChange={handleChange}
-                required
-                placeholder="000.000.000-00"
-              />
+              <div className="flex flex-col">
+                <label className="text-sm font-medium text-gray-700 mb-1">
+                  CPF <span className="text-red-500">*</span>
+                </label>
+                <CampoCpfCnpj
+                  name="cpf"
+                  value={formData.cpf}
+                  onChange={(valor) => setFormData((prev) => ({ ...prev, cpf: valor }))}
+                  required
+                  placeholder="000.000.000-00"
+                />
+              </div>
               <InputGroup
                 label="RG"
                 name="rg"
@@ -256,14 +261,18 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
                   placeholder="Ex: Imóveis Silva Ltda"
                 />
               </div>
-              <InputGroup
-                label="CNPJ"
-                name="cnpj"
-                value={formData.cnpj}
-                onChange={handleChange}
-                required
-                placeholder="00.000.000/0000-00"
-              />
+              <div className="flex flex-col">
+                <label className="text-sm font-medium text-gray-700 mb-1">
+                  CNPJ <span className="text-red-500">*</span>
+                </label>
+                <CampoCpfCnpj
+                  name="cnpj"
+                  value={formData.cnpj}
+                  onChange={(valor) => setFormData((prev) => ({ ...prev, cnpj: valor }))}
+                  required
+                  placeholder="00.000.000/0000-00"
+                />
+              </div>
               <InputGroup
                 label="Inscrição Estadual"
                 name="inscricaoEstadual"

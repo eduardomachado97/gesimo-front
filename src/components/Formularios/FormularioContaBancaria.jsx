@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Button from "../Button";
+import CampoCpfCnpj from "../CampoCpfCnpj";
 import { criarContaBancaria, atualizarContaBancaria } from "../../services/contaBancaria";
 import { mensagemDeErro } from "../../utils/erros";
 
@@ -83,15 +84,13 @@ export default function FormularioContaBancaria({ conta, onClose, onSuccess }) {
         </div>
         <div>
           <label className={classeLabel} htmlFor="conta-documento">CPF/CNPJ do titular</label>
-          <input
+          <CampoCpfCnpj
             id="conta-documento"
-            type="text"
             required
-            maxLength={20}
             placeholder="000.000.000-00 ou 00.000.000/0000-00"
             value={form.documentoTitular}
-            onChange={(e) => alterar("documentoTitular", e.target.value)}
-            className={classeInput}
+            onChange={(valor) => alterar("documentoTitular", valor)}
+            className="text-sm"
           />
         </div>
       </div>
