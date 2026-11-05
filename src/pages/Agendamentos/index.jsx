@@ -45,7 +45,7 @@ export default function Agendamentos() {
   }, [menuAberto]);
 
   return (
-    <div className="flex h-screen w-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-full w-screen bg-cream overflow-hidden font-sans">
       <Sidebar
         menuAberto={menuAberto}
         setMenuAberto={setMenuAberto}
@@ -56,7 +56,7 @@ export default function Agendamentos() {
         <Header nome={nomeUsuario} />
 
         <div className="flex flex-1 overflow-hidden">
-          <main className="flex-1 flex flex-col bg-white overflow-y-auto">
+          <main className="flex-1 flex flex-col bg-cream overflow-y-auto">
             <div className="p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col">
               <Breadcrumbs itens={[ITEM_DASHBOARD, { label: "Agenda" }]} />
 

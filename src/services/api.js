@@ -56,12 +56,29 @@ export async function renovarSessao({ tentarNovamente = true } = {}) {
 
   if (window.gesimoDesktop) {
     const refreshTokenSalvo = await window.gesimoSessao.lerRefreshToken();
-    if (!refreshTokenSalvo) throw new Error('Nenhuma sessão de longa duração salva.');
+    if (!refreshTokenSalvo) {
+      window.gesimoSessao.registrarDiagnostico('renovarSessao(): lerRefreshToken() voltou vazio — sem sessão salva');
+      throw new Error('Nenhuma sessão de longa duração salva.');
+    }
 
-    const { data } = await api.post('/auth/refresh', { refresh_token: refreshTokenSalvo }, configDeRetentativa);
-    setAccessToken(data.access_token);
-    if (data.refresh_token) await window.gesimoSessao.salvarRefreshToken(data.refresh_token);
-    return data.access_token;
+    // DIAGNÓSTICO TEMPORÁRIO — achado real: ler()/salvar() do token já se provaram OK num teste
+    // real, mas "manter conectado" mesmo assim caiu no login ao reabrir — o próximo suspeito é esta
+    // chamada em si, que roda rápido demais no boot do app pra pegar o DevTools a tempo (nem o
+    // Console nem a aba Network mostravam nada). Loga o resultado real no atualizacoes.log, que não
+    // depende de o DevTools já estar aberto.
+    try {
+      const { data } = await api.post('/auth/refresh', { refresh_token: refreshTokenSalvo }, configDeRetentativa);
+      setAccessToken(data.access_token);
+      if (data.refresh_token) await window.gesimoSessao.salvarRefreshToken(data.refresh_token);
+      window.gesimoSessao.registrarDiagnostico('renovarSessao(): POST /auth/refresh OK — access_token renovado');
+      return data.access_token;
+    } catch (erro) {
+      window.gesimoSessao.registrarDiagnostico(
+        `renovarSessao(): POST /auth/refresh FALHOU — status: ${erro?.response?.status ?? '(sem resposta)'}, ` +
+          `código: ${erro?.code ?? '-'}, mensagem: ${erro?.message}, backend: ${erro?.response?.data?.message ?? '-'}`,
+      );
+      throw erro;
+    }
   }
 
   const { data } = await api.post('/auth/refresh', undefined, configDeRetentativa);

@@ -85,7 +85,7 @@ export default function Dashboard() {
 
 
   return (
-    <div className="flex h-screen w-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-full w-screen bg-cream overflow-hidden font-sans">
       
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nome} />
 

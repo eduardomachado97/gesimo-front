@@ -196,7 +196,7 @@ export default function DetalhesLocador() {
 
   if (carregando) {
     return (
-      <div className="flex h-screen bg-slate-50 items-center justify-center font-sans">
+      <div className="flex h-full bg-cream items-center justify-center font-sans">
         <p className="text-gray-500">Carregando informações...</p>
       </div>
     );
@@ -204,7 +204,7 @@ export default function DetalhesLocador() {
 
   if (!locador) {
     return (
-      <div className="flex h-screen bg-slate-50 items-center justify-center font-sans">
+      <div className="flex h-full bg-cream items-center justify-center font-sans">
         <p className="text-red-500">Locador não encontrado.</p>
       </div>
     );
@@ -215,7 +215,7 @@ export default function DetalhesLocador() {
   const documentoExibicao = isPJ ? locador.cnpj || "N/A" : locador.cpf || "N/A";
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-full bg-cream overflow-hidden font-sans">
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nomeUsuario} />
       
       <div className="flex-1 flex flex-col overflow-y-auto">

@@ -12,11 +12,14 @@ const TEXTO_POR_FASE = {
 
 const TEMPO_SOME_SOZINHO_MS = 6000;
 
-// Widget fixo no canto inferior direito, só dentro do executável Electron (window.gesimoAtualizacoes,
-// exposto pelo preload.js — em nada mais, como o Docker/nuvem, o componente nem renderiza). O botão de
-// verificar fica sempre disponível aqui; o texto/ação muda conforme o estado que main.js manda por IPC
-// (ver electron/atualizacoes.js). Nada de diálogo automático: quem decide baixar/instalar é o usuário,
-// no momento que for mais conveniente — "atualizada"/"erro" são só informativos e somem sozinhos.
+// Ícone fixo na titlebar (ver components/BarraDeTitulo), só dentro do executável Electron
+// (window.gesimoAtualizacoes, exposto pelo preload.js — em nada mais, como o Docker/nuvem, o
+// componente nem renderiza). O botão de verificar fica sempre disponível aqui; o balão abaixo dele
+// aparece com o texto/ação conforme o estado que main.js manda por IPC (ver electron/atualizacoes.js)
+// — mesma condição de antes (só aparece quando há algo a dizer), só que pra baixo em vez de expandir
+// pro lado, já que agora vive no topo da janela. Nada de diálogo automático: quem decide
+// baixar/instalar é o usuário, no momento que for mais conveniente — "atualizada"/"erro" são só
+// informativos e somem sozinhos.
 export default function AvisoAtualizacao() {
   const [estado, setEstado] = useState({ fase: "ociosa" });
   const timeoutRef = useRef(null);
@@ -42,6 +45,7 @@ export default function AvisoAtualizacao() {
   const baixando = estado.fase === "baixando";
   const gerarTexto = TEXTO_POR_FASE[estado.fase];
   const texto = gerarTexto ? gerarTexto(estado) : null;
+  const balaoAberto = estado.fase !== "ociosa";
 
   const acao =
     estado.fase === "disponivel"
@@ -55,32 +59,36 @@ export default function AvisoAtualizacao() {
     estado.fase === "erro" ? "text-red-500" : estado.fase === "pronta" || estado.fase === "atualizada" ? "text-emerald-500" : "text-brand-500";
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 bg-white border border-gray-200 shadow-lg rounded-xl px-4 py-2.5 text-sm text-gray-700">
-      {texto && (
-        <div className="flex items-center gap-2">
-          <Icone size={16} className={`${corIcone} shrink-0`} />
-          <span>{texto}</span>
-        </div>
-      )}
-
-      {acao && (
-        <button
-          onClick={acao.onClick}
-          className="text-xs font-medium bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg transition-colors"
-        >
-          {acao.label}
-        </button>
-      )}
-
+    <div className="relative">
       <button
         onClick={() => window.gesimoAtualizacoes.verificarAgora()}
         disabled={verificando || baixando}
         title="Verificar se há uma versão nova"
         aria-label="Verificar atualizações"
-        className="text-gray-400 hover:text-gray-700 p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:hover:bg-transparent transition-colors"
+        className="p-2 rounded-lg text-brand-100 hover:bg-brand-800 disabled:opacity-50 disabled:hover:bg-transparent transition-colors"
       >
-        <RefreshCw size={14} className={verificando ? "animate-spin" : ""} />
+        <RefreshCw size={15} className={verificando ? "animate-spin" : ""} />
       </button>
+
+      {balaoAberto && (
+        <div className="absolute right-0 top-full mt-2 w-72 bg-white rounded-xl shadow-2xl ring-1 ring-black/10 z-[100] p-3 text-sm text-gray-700">
+          {texto && (
+            <div className="flex items-center gap-2">
+              <Icone size={16} className={`${corIcone} shrink-0`} />
+              <span>{texto}</span>
+            </div>
+          )}
+
+          {acao && (
+            <button
+              onClick={acao.onClick}
+              className="mt-2 w-full text-xs font-medium bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg transition-colors"
+            >
+              {acao.label}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

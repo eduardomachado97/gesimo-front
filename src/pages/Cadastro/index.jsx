@@ -73,7 +73,7 @@ export default function Cadastro() {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-white">
+    <div className="flex h-full w-screen bg-cream">
       {/* Coluna Esquerda: Imagem */}
       <div className={`w-1/2 h-full ${estilos.fundoImagem}`}></div>
 

@@ -109,7 +109,7 @@ export default function DetalhesLocatario() {
 
   if (carregando) {
     return (
-      <div className="flex h-screen bg-slate-50 items-center justify-center font-sans">
+      <div className="flex h-full bg-cream items-center justify-center font-sans">
         <p className="text-gray-500">Carregando informações...</p>
       </div>
     );
@@ -117,7 +117,7 @@ export default function DetalhesLocatario() {
 
   if (!locatario) {
     return (
-      <div className="flex h-screen bg-slate-50 items-center justify-center font-sans">
+      <div className="flex h-full bg-cream items-center justify-center font-sans">
         <p className="text-red-500">Locatário não encontrado.</p>
       </div>
     );
@@ -128,7 +128,7 @@ export default function DetalhesLocatario() {
   const docExibicao = isPF ? locatario.pessoaFisica.cpf : locatario.pessoaJuridica?.cnpj || "N/A";
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-full bg-cream overflow-hidden font-sans">
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nomeUsuario} />
       
       <div className="flex-1 flex flex-col overflow-y-auto">

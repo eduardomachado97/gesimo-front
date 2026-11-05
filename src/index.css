@@ -15,6 +15,7 @@
   --color-brand-700: #923c22;
   --color-brand-800: #77311d;
   --color-brand-900: #622a1b;
+  --color-brand-1000: #ba6c56;
 
   --color-brand-accent-50: #f5f6ee;
   --color-brand-accent-100: #e7ebd6;
@@ -26,4 +27,25 @@
   --color-brand-accent-700: #505e32;
   --color-brand-accent-800: #414b29;
   --color-brand-accent-900: #373f24;
+
+  /* Fundo de página (tela de login + telas internas, no lugar do branco/cinza-claro puro) — pedido
+     do usuário, não é parte da escala "brand" (não é uma cor de ação/destaque, só o tom de fundo). */
+  --color-cream: #ffffff;
+}
+
+/* Necessário pra "h-full" funcionar na cadeia inteira (ver App.jsx/BarraDeTitulo) — sem isso, um
+   "height: 100%" não tem de onde herdar porcentagem nenhuma, só "h-screen" (100vh, relativo à
+   viewport) funcionaria. */
+html, body, #root {
+  height: 100%;
+}
+
+/* Região arrastável da titlebar própria (ver components/BarraDeTitulo) — Tailwind não tem utility
+   pronta pra "-webkit-app-region", a propriedade do Electron/Chromium que torna uma área da janela
+   arrastável como se fosse a titlebar nativa do Windows. */
+.regiao-arrastavel {
+  -webkit-app-region: drag;
+}
+.regiao-nao-arrastavel {
+  -webkit-app-region: no-drag;
 }

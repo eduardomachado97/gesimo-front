@@ -158,7 +158,7 @@ export default function Locatarios() {
   );
 
   return (
-    <div className="flex h-screen w-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-full w-screen bg-cream overflow-hidden font-sans">
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nomeUsuario} />
 
       <div className="flex-1 flex flex-col overflow-y-auto">

@@ -18,7 +18,7 @@ import MemoriasCalculo from './pages/MemoriasCalculo';
 import Backup from './pages/Backup';
 import Usuarios from './pages/Usuarios';
 import ProtectedRoute from './components/ProtectedRoute';
-import AvisoAtualizacao from './components/AvisoAtualizacao';
+import BarraDeTitulo from './components/BarraDeTitulo';
 
 export default function App() {
   // O access token vive só em memória e se perde a cada reload — por isso, antes de decidir se
@@ -36,16 +36,6 @@ export default function App() {
       .finally(() => setVerificandoSessao(false));
   }, []);
 
-  if (verificandoSessao) {
-    // Tela mínima em vez de branca pura — mesmo os poucos segundos que essa checagem leva não devem
-    // parecer "o programa travou".
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-white text-sm text-gray-400">
-        Carregando...
-      </div>
-    );
-  }
-
   // BrowserRouter usa a History API (caminho "limpo", ex. /dashboard) — funciona bem servido por
   // http:// (nuvem/Docker), mas quebra dentro do executável Electron: ali a página é carregada via
   // file://, cujo "pathname" é o caminho inteiro do arquivo no disco, não "/" — nenhuma rota bate,
@@ -54,52 +44,66 @@ export default function App() {
   // por isso só é usado dentro do Electron (window.gesimoDesktop, exposto pelo preload.js).
   const Router = window.gesimoDesktop ? HashRouter : BrowserRouter;
 
+  // Wrapper com altura de viewport de verdade (h-screen) nos dois contextos — a titlebar (só dentro
+  // do Electron, ver BarraDeTitulo) ocupa uma faixa fixa no topo, e o resto do conteúdo usa o espaço
+  // que sobra (flex-1 min-h-0). Páginas internas usam h-full (não h-screen) pra caber exatamente
+  // nesse espaço — ver nota em index.css sobre html/body/#root precisarem de altura resolvível.
   return (
-    <>
-      <Router>
-      <Routes>
-        {/* <!-- Rota raiz (/) renderiza o Login --> */}
-        <Route path="/" element={<Login />} />
-        
-        {/* <!-- Rota /cadastro renderiza o Cadastro --> */}
-        <Route path="/cadastro" element={<Cadastro />} />
-        
-        {/* <!-- Rota /dashboard renderiza o Dashboard --> */}
-        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        
-        {/* <!-- Rota /locadores renderiza o Locadores --> */}
-        <Route path="/locadores" element={<ProtectedRoute><Locadores /></ProtectedRoute>} />
-        <Route path="/locadores/:id" element={<ProtectedRoute><DetalhesLocador/></ProtectedRoute>} />
+    <div className="flex h-screen w-screen flex-col overflow-hidden">
+      <BarraDeTitulo />
+      <div className="min-h-0 flex-1">
+        {verificandoSessao ? (
+          // Tela mínima em vez de branca pura — mesmo os poucos segundos que essa checagem leva não
+          // devem parecer "o programa travou".
+          <div className="flex h-full w-full items-center justify-center bg-white text-sm text-gray-400">
+            Carregando...
+          </div>
+        ) : (
+          <Router>
+            <Routes>
+              {/* <!-- Rota raiz (/) renderiza o Login --> */}
+              <Route path="/" element={<Login />} />
 
-        {/* <!-- Rota /locatarios renderiza o Locatários --> */}
-        <Route path="/locatarios" element={<ProtectedRoute><Locatarios /></ProtectedRoute>} />
-        <Route path="/locatarios/:id" element={<ProtectedRoute><DetalhesLocatario/></ProtectedRoute>} />
+              {/* <!-- Rota /cadastro renderiza o Cadastro --> */}
+              <Route path="/cadastro" element={<Cadastro />} />
 
-        {/* <!-- Rota /imoveis renderiza o Imóveis --> */}
-        <Route path="/imoveis" element={<ProtectedRoute><Imoveis /></ProtectedRoute>} />
-        <Route path="/imoveis/:id" element={<ProtectedRoute><DetalhesImovel/></ProtectedRoute>} />
+              {/* <!-- Rota /dashboard renderiza o Dashboard --> */}
+              <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
 
-        {/* <!-- Rota /agendamentos renderiza o Agendamento --> */}
-        <Route path="/agendamentos" element={<ProtectedRoute><Agendamentos /></ProtectedRoute>} />
+              {/* <!-- Rota /locadores renderiza o Locadores --> */}
+              <Route path="/locadores" element={<ProtectedRoute><Locadores /></ProtectedRoute>} />
+              <Route path="/locadores/:id" element={<ProtectedRoute><DetalhesLocador/></ProtectedRoute>} />
 
-        {/* <!-- Tabelas IR: consulta para todos; edição só para ADMIN --> */}
-        <Route path="/irrf" element={<ProtectedRoute><Irrf /></ProtectedRoute>} />
-        <Route path="/irrf/gerenciar" element={<ProtectedRoute role="ADMIN"><GerenciarIrrf /></ProtectedRoute>} />
+              {/* <!-- Rota /locatarios renderiza o Locatários --> */}
+              <Route path="/locatarios" element={<ProtectedRoute><Locatarios /></ProtectedRoute>} />
+              <Route path="/locatarios/:id" element={<ProtectedRoute><DetalhesLocatario/></ProtectedRoute>} />
 
-        {/* <!-- Contas bancárias: CRUD aberto a qualquer usuário autenticado --> */}
-        <Route path="/contas-bancarias" element={<ProtectedRoute><ContasBancarias /></ProtectedRoute>} />
+              {/* <!-- Rota /imoveis renderiza o Imóveis --> */}
+              <Route path="/imoveis" element={<ProtectedRoute><Imoveis /></ProtectedRoute>} />
+              <Route path="/imoveis/:id" element={<ProtectedRoute><DetalhesImovel/></ProtectedRoute>} />
 
-        {/* <!-- Consulta geral das memórias de cálculo já geradas --> */}
-        <Route path="/memorias-calculo" element={<ProtectedRoute><MemoriasCalculo /></ProtectedRoute>} />
+              {/* <!-- Rota /agendamentos renderiza o Agendamento --> */}
+              <Route path="/agendamentos" element={<ProtectedRoute><Agendamentos /></ProtectedRoute>} />
 
-        {/* <!-- Backup/restauração: só existe de verdade dentro do executável desktop --> */}
-        <Route path="/backup" element={<ProtectedRoute role="ADMIN"><Backup /></ProtectedRoute>} />
+              {/* <!-- Tabelas IR: consulta para todos; edição só para ADMIN --> */}
+              <Route path="/irrf" element={<ProtectedRoute><Irrf /></ProtectedRoute>} />
+              <Route path="/irrf/gerenciar" element={<ProtectedRoute role="ADMIN"><GerenciarIrrf /></ProtectedRoute>} />
 
-        {/* <!-- Usuários: gerenciar contas, incluindo resetar senha de quem esqueceu --> */}
-        <Route path="/usuarios" element={<ProtectedRoute role="ADMIN"><Usuarios /></ProtectedRoute>} />
-      </Routes>
-    </Router>
-    <AvisoAtualizacao />
-    </>
+              {/* <!-- Contas bancárias: CRUD aberto a qualquer usuário autenticado --> */}
+              <Route path="/contas-bancarias" element={<ProtectedRoute><ContasBancarias /></ProtectedRoute>} />
+
+              {/* <!-- Consulta geral das memórias de cálculo já geradas --> */}
+              <Route path="/memorias-calculo" element={<ProtectedRoute><MemoriasCalculo /></ProtectedRoute>} />
+
+              {/* <!-- Backup/restauração: só existe de verdade dentro do executável desktop --> */}
+              <Route path="/backup" element={<ProtectedRoute role="ADMIN"><Backup /></ProtectedRoute>} />
+
+              {/* <!-- Usuários: gerenciar contas, incluindo resetar senha de quem esqueceu --> */}
+              <Route path="/usuarios" element={<ProtectedRoute role="ADMIN"><Usuarios /></ProtectedRoute>} />
+            </Routes>
+          </Router>
+        )}
+      </div>
+    </div>
   );
 }

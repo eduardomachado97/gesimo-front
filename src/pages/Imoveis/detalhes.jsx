@@ -230,13 +230,13 @@ export default function DetalhesImovel() {
 
   if (carregando)
     return (
-      <div className="flex h-screen bg-slate-50 items-center justify-center font-sans">
+      <div className="flex h-full bg-cream items-center justify-center font-sans">
         Carregando...
       </div>
     );
   if (!imovel)
     return (
-      <div className="flex h-screen bg-slate-50 items-center justify-center font-sans text-red-500">
+      <div className="flex h-full bg-cream items-center justify-center font-sans text-red-500">
         Imóvel não encontrado.
       </div>
     );
@@ -294,7 +294,7 @@ export default function DetalhesImovel() {
   ];
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-full bg-cream overflow-hidden font-sans">
       <Sidebar
         menuAberto={menuAberto}
         setMenuAberto={setMenuAberto}

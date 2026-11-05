@@ -1,15 +1,26 @@
 // src/pages/Login/index.jsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom"; // Ferramenta para mudar de página
 import { Eye, EyeOff } from "lucide-react"; // Ícones minimalistas para a senha
 import { api } from "../../services/api";
-import { setAccessToken } from "../../utils/auth";
+import { getAccessToken, setAccessToken } from "../../utils/auth";
 import estilos from "./login.module.css";
 import logo from "../../assets/logo-estilo-imoveis.jpg";
 
 export default function Login() {
   const navegar = useNavigate();
   const location = useLocation();
+
+  // Achado real: "manter conectado" renovava a sessão certinho no bootstrap (App.jsx chama
+  // renovarSessao() antes de qualquer rota renderizar — ver services/api.js), mas a rota "/" sempre
+  // renderiza este componente incondicionalmente, sem nada checando se já havia um access token
+  // válido renovado — o usuário via a tela de login de novo mesmo logado de verdade por baixo. Como
+  // este componente só monta DEPOIS daquela renovação terminar (verificandoSessao em App.jsx), por
+  // aqui getAccessToken() já reflete o resultado real: se deu certo, pula a tela de login.
+  // "replace: true" evita que esse flash de login fique no histórico (botão Voltar não cai nele).
+  useEffect(() => {
+    if (getAccessToken()) navegar("/dashboard", { replace: true });
+  }, [navegar]);
 
   // Estados do formulário
   const [email, setEmail] = useState("");
@@ -83,7 +94,7 @@ export default function Login() {
   };
 
   return (
-    <div className="relative flex h-screen w-screen bg-white">
+    <div className="relative flex h-full w-screen bg-cream">
       {/* Coluna Esquerda: Imagem */}
       <div className={`w-1/2 h-full ${estilos.fundoImagem}`}></div>
 
