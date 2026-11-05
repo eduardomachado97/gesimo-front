@@ -43,18 +43,28 @@ api.interceptors.request.use((config) => {
 // anexa sozinho. Desktop: o cookie não funciona (ver acima), então o próprio Electron guarda o valor
 // (fora do alcance deste JS, criptografado via safeStorage — ver electron/sessao.js) e o devolve pra
 // esta chamada específica; a resposta inclui um refresh token novo, que persistimos de volta.
-export async function renovarSessao() {
+// "tentarNovamente=false" é usado pela checagem silenciosa de abertura do app (ver App.jsx): sem
+// isso, um erro de rede ali (ex. Tailscale ainda sem conectividade pro servidor, comum logo após
+// ligar o PC) herda o retry global do axios abaixo — 3 tentativas com backoff, até 20s cada — e a
+// tela em branco que cobre essa checagem (ver App.jsx) chega a ficar 60-90s travada antes de cair
+// no login, parecendo que "Manter-se conectado" não funcionou quando na verdade a chamada nem
+// conseguiu alcançar o servidor a tempo. Essa checagem é só de abertura — falhar rápido e cair no
+// login é o comportamento certo; o refresh usado DURANTE o uso normal (interceptor abaixo) continua
+// com o retry cheio, onde ele realmente ajuda a não derrubar uma sessão em andamento.
+export async function renovarSessao({ tentarNovamente = true } = {}) {
+  const configDeRetentativa = tentarNovamente ? {} : { 'axios-retry': { retries: 0 }, timeout: 5000 };
+
   if (window.gesimoDesktop) {
     const refreshTokenSalvo = await window.gesimoSessao.lerRefreshToken();
     if (!refreshTokenSalvo) throw new Error('Nenhuma sessão de longa duração salva.');
 
-    const { data } = await api.post('/auth/refresh', { refresh_token: refreshTokenSalvo });
+    const { data } = await api.post('/auth/refresh', { refresh_token: refreshTokenSalvo }, configDeRetentativa);
     setAccessToken(data.access_token);
     if (data.refresh_token) await window.gesimoSessao.salvarRefreshToken(data.refresh_token);
     return data.access_token;
   }
 
-  const { data } = await api.post('/auth/refresh');
+  const { data } = await api.post('/auth/refresh', undefined, configDeRetentativa);
   setAccessToken(data.access_token);
   return data.access_token;
 }

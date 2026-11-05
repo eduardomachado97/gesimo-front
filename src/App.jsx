@@ -28,13 +28,22 @@ export default function App() {
   const [verificandoSessao, setVerificandoSessao] = useState(true);
 
   useEffect(() => {
-    renovarSessao()
+    // "tentarNovamente: false" — essa é só a checagem silenciosa de abertura, não deve herdar o
+    // retry de 3 tentativas/20s do axios (ver a nota longa em services/api.js): falha rápido e cai
+    // no login, em vez de deixar a tela em branco presa por até 90s.
+    renovarSessao({ tentarNovamente: false })
       .catch(() => {}) // sem refresh token válido: segue como "deslogado", tratado pelas rotas abaixo
       .finally(() => setVerificandoSessao(false));
   }, []);
 
   if (verificandoSessao) {
-    return null;
+    // Tela mínima em vez de branca pura — mesmo os poucos segundos que essa checagem leva não devem
+    // parecer "o programa travou".
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-white text-sm text-gray-400">
+        Carregando...
+      </div>
+    );
   }
 
   // BrowserRouter usa a History API (caminho "limpo", ex. /dashboard) — funciona bem servido por
