@@ -3,7 +3,14 @@ import { paraNumero } from "./formatacao";
 // Lógica pura do modal de geração da Memória de Cálculo (sem React), para poder validar sem montar a UI.
 
 // "2026-07" (o que o <input type="month"> usa) <-> "2026-07-01" (o que a API espera)
-export const mesAtual = () => new Date().toISOString().slice(0, 7);
+// Achado real: "new Date().toISOString()" converte o horário local pra UTC antes de formatar — no
+// fuso de Brasília (UTC-3), isso faz o mês "virar" cedo demais nas últimas horas de qualquer dia (e,
+// no limite do mês, sugere o mês SEGUINTE por engano). Usa os componentes de data locais em vez de
+// passar por UTC.
+export const mesAtual = () => {
+  const agora = new Date();
+  return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}`;
+};
 export const competenciaParaData = (anoMes) => `${anoMes}-01`;
 export const dataParaCompetencia = (data) => String(data ?? "").slice(0, 7);
 

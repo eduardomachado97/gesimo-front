@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { extrairNomeArquivo } from "../utils/download";
 
 const corpo = (resposta) => resposta.data?.data ?? resposta.data;
 
@@ -14,3 +15,10 @@ export const criarDespesaParcelada = async (payload) => corpo(await api.post("/i
 // Cancela e remove uma despesa em aberto. O backend bloqueia (400) a exclusão de uma despesa já PAGA
 // — o caixa já foi movimentado — então isso só deve ser oferecido ao usuário para despesas EM_ABERTO.
 export const excluirDespesa = async (id) => corpo(await api.delete(`/imoveis/despesas/${id}`));
+
+// Baixa o comprovante de pagamento anexado na baixa financeira. O backend detecta o tipo real do
+// arquivo (PDF ou imagem) pelos bytes e já devolve o Content-Disposition com a extensão certa.
+export const baixarComprovanteDespesa = async (id) => {
+  const resposta = await api.get(`/imoveis/despesas/${id}/comprovante`, { responseType: "blob" });
+  return extrairNomeArquivo(resposta, `comprovante-despesa-${id}.pdf`);
+};

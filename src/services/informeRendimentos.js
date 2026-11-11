@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { extrairNomeArquivo } from "../utils/download";
 
 const corpo = (resposta) => resposta.data?.data ?? resposta.data;
 
@@ -13,10 +14,5 @@ export const prepararInformeRendimentos = async ({ idImovel, idLocador, ano }) =
 // igual à Memória de Cálculo.
 export const baixarInformeRendimentosPdf = async (params) => {
   const resposta = await api.get("/imoveis/informe-rendimentos/pdf", { params, responseType: "blob" });
-  const disposicao = resposta.headers["content-disposition"] || "";
-  const nomeUtf8 = disposicao.match(/filename\*=UTF-8''([^;]+)/)?.[1];
-  const nomeArquivo = nomeUtf8
-    ? decodeURIComponent(nomeUtf8)
-    : disposicao.match(/filename="(.+)"/)?.[1] || "informe-de-rendimentos.pdf";
-  return { blob: resposta.data, nomeArquivo };
+  return extrairNomeArquivo(resposta, "informe-de-rendimentos.pdf");
 };

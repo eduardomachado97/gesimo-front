@@ -16,6 +16,7 @@ import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { correspondeABusca } from "../../utils/busca";
 import { mensagemDeErro } from "../../utils/erros";
+import { formatarMoeda } from "../../utils/formatacao";
 
 export default function Imoveis() {
   const navigate = useNavigate();
@@ -96,12 +97,19 @@ export default function Imoveis() {
         const numero = imovel.endereco?.numero || "S/N";
         const tipoFormatado = formatarPalavra(imovel.tipologia);
 
+        // O valor do aluguel não existe na tabela de imóveis — quem dita o valor vigente é o
+        // contrato de locação ATIVO (ver imoveis.service.ts: listarTodos() já traz ele junto).
+        // Sem contrato ativo, "R$ 0,00" passaria a impressão errada de que o valor é zero; o certo
+        // é deixar claro que não há contrato nenhum ditando um valor.
+        const contratoAtivo = imovel.contratolocacao?.[0];
+        const valorExibicao = contratoAtivo ? formatarMoeda(contratoAtivo.valorAluguel) : "Sem contrato ativo";
+
         return {
           ...imovel,
           imovelExibicao: `${tipoFormatado} ${bairro}`,
           tipoExibicao: tipoFormatado,
           enderecoExibicao: `${rua}, ${numero}`,
-          valorExibicao: `R$ ${imovel.valorEstimado || "0,00"}`,
+          valorExibicao,
 
           statusBadge: (
             <Badge variant={imovel.status}>

@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { extrairNomeArquivo } from "../utils/download";
 
 const corpo = (resposta) => resposta.data?.data ?? resposta.data;
 
@@ -23,12 +24,7 @@ export const buscarMemoriaCalculo = async (id) => corpo(await api.get(`/imoveis/
 // (ex.: "Memória Cálculo Julho 2026.xlsx"); o plain é só um fallback ASCII.
 export const baixarMemoriaCalculoExcel = async (id) => {
   const resposta = await api.get(`/imoveis/memoria-calculo/${id}/excel`, { responseType: "blob" });
-  const disposicao = resposta.headers["content-disposition"] || "";
-  const nomeUtf8 = disposicao.match(/filename\*=UTF-8''([^;]+)/)?.[1];
-  const nomeArquivo = nomeUtf8
-    ? decodeURIComponent(nomeUtf8)
-    : disposicao.match(/filename="(.+)"/)?.[1] || `memoria-calculo-${id}.xlsx`;
-  return { blob: resposta.data, nomeArquivo };
+  return extrairNomeArquivo(resposta, `memoria-calculo-${id}.xlsx`);
 };
 
 export const listarDespesasDoImovel = async (idImovel, emAberto) =>

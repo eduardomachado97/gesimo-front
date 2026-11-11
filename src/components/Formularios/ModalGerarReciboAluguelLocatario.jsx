@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Button from "../Button";
+import { api } from "../../services/api";
 import { prepararReciboAluguelLocatario, baixarReciboAluguelLocatarioPdf } from "../../services/recibos";
 import { baixarBlob } from "../../utils/download";
 import { mensagemDeErro } from "../../utils/erros";
-import { enderecoDoImovel } from "../../utils/posse";
+import { enderecoDoImovel, nomeDoLocador, documentoDoLocador } from "../../utils/posse";
+import { mesAtual } from "../../utils/memoriaCalculo";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
@@ -15,9 +17,46 @@ const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:
 // o que está pendente (mesma filosofia do recibo do locador).
 export default function ModalGerarReciboAluguelLocatario({ locatarioId, locatarioNome, locatarioDocumento, contratosAtivos = [], onClose }) {
   const [imovelEscolhido, setImovelEscolhido] = useState(contratosAtivos.length === 1 ? String(contratosAtivos[0].idImovel) : "");
-  const [competencia, setCompetencia] = useState(new Date().toISOString().slice(0, 7));
+  const [competencia, setCompetencia] = useState(mesAtual());
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState(null);
+  // Proprietário(s) do imóvel escolhido (idLocador + nome + documento) — exibidos no recibo só para
+  // transparência de quem é o dono do imóvel; recarrega sempre que o imóvel escolhido muda.
+  const [locadoresDoImovel, setLocadoresDoImovel] = useState([]);
+
+  useEffect(() => {
+    if (!imovelEscolhido) {
+      setLocadoresDoImovel([]);
+      return;
+    }
+
+    let cancelado = false;
+    (async () => {
+      try {
+        const respostaImovel = await api.get(`/imoveis/${imovelEscolhido}`);
+        const imovel = respostaImovel.data?.data ?? respostaImovel.data;
+        const proprietarios = imovel?.propriedadeimovel || [];
+
+        const locadores = await Promise.all(
+          proprietarios.map(async (p) => {
+            try {
+              const respostaLocador = await api.get(`/locadores/${p.idLocador}`);
+              const locador = respostaLocador.data?.data ?? respostaLocador.data;
+              return { idLocador: Number(p.idLocador), nome: nomeDoLocador(locador), documento: documentoDoLocador(locador) };
+            } catch {
+              return { idLocador: Number(p.idLocador), nome: "", documento: "" };
+            }
+          }),
+        );
+
+        if (!cancelado) setLocadoresDoImovel(locadores);
+      } catch {
+        if (!cancelado) setLocadoresDoImovel([]);
+      }
+    })();
+
+    return () => { cancelado = true; };
+  }, [imovelEscolhido]);
 
   const gerarEBaixar = async (e) => {
     e.preventDefault();
@@ -40,6 +79,7 @@ export default function ModalGerarReciboAluguelLocatario({ locatarioId, locatari
         competencia: competenciaData,
         nomeLocatario: locatarioNome,
         documentoLocatario: locatarioDocumento,
+        locadores: locadoresDoImovel,
       });
 
       baixarBlob(blob, nomeArquivo);

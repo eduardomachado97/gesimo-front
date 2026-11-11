@@ -10,3 +10,16 @@ export function baixarBlob(blob, nomeArquivo) {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+// Extrai o nome de arquivo sugerido pelo backend a partir do cabeçalho Content-Disposition de uma
+// resposta "responseType: blob" — usado por todo endpoint de download (recibos, memória de cálculo,
+// informe de rendimentos, comprovante de despesa, PDF de contrato...). Prioriza o "filename*" (RFC
+// 5987, UTF-8) pra preservar acentos/espaços; cai pro "filename" plain (ASCII) se não houver.
+export function extrairNomeArquivo(resposta, nomePadrao) {
+  const disposicao = resposta.headers["content-disposition"] || "";
+  const nomeUtf8 = disposicao.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+  const nomeArquivo = nomeUtf8
+    ? decodeURIComponent(nomeUtf8)
+    : disposicao.match(/filename="(.+)"/)?.[1] || nomePadrao;
+  return { blob: resposta.data, nomeArquivo };
+}

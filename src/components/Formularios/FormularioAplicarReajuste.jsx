@@ -4,7 +4,7 @@ import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
 import { aplicarReajusteContrato } from "../../services/memoriaCalculo";
 import { buscarIndiceExterno, buscarUltimoIndice, criarIndice } from "../../services/indices";
-import { formatarMoeda, formatarData, numeroParaCampo, paraNumero } from "../../utils/formatacao";
+import { formatarMoeda, formatarData, numeroParaCampo, paraNumero, hojeIso } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
 
 const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
@@ -31,7 +31,7 @@ export default function FormularioAplicarReajuste({ idContrato, valorAluguelAtua
   const [indiceEscolhido, setIndiceEscolhido] = useState(null); // {valorAcumulado12Meses, dataReferencia}
   const [modoNovoIndice, setModoNovoIndice] = useState(false);
   const [novoValorIndice, setNovoValorIndice] = useState("");
-  const [novaDataIndice, setNovaDataIndice] = useState(new Date().toISOString().slice(0, 10));
+  const [novaDataIndice, setNovaDataIndice] = useState(hojeIso());
   const [buscandoExterno, setBuscandoExterno] = useState(false);
   const [salvandoIndice, setSalvandoIndice] = useState(false);
   const [erroIndice, setErroIndice] = useState(null);

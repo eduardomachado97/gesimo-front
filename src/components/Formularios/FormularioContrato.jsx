@@ -4,8 +4,14 @@ import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
 import { Search } from "lucide-react";
 import { enderecoDoImovel, mensagemDeErro, nomeDoLocador, nomeDoLocatario, formatarPercentual } from "../../utils/posse";
+import { formatarData, hojeIso } from "../../utils/formatacao";
 
 const MESES_POR_PERIODICIDADE = { MENSAL: 1, SEMESTRAL: 6, ANUAL: 12 };
+
+const NOMES_DOS_MESES = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
 
 // Soma `quantidadeMeses` a um "YYYY-MM" e devolve outro "YYYY-MM" (sem lib de datas: é só
 // aritmética de ano/mês, convertendo pra um total de meses e voltando).
@@ -16,6 +22,55 @@ function somarMeses(anoMes, quantidadeMeses) {
   const anoResultado = Math.floor(totalMeses / 12);
   const mesResultado = (totalMeses % 12) + 1;
   return `${anoResultado}-${String(mesResultado).padStart(2, "0")}`;
+}
+
+// Mesma ideia de somarMeses, mas preservando o DIA (usado pra calcular a Data Fim a partir da Data
+// Início + um prazo em meses, ex. 30/60) — sem lib de datas, e sem passar por "new Date(iso)" pra
+// evitar o fuso horário (isso já mostrou o dia errado em outro lugar do sistema). O dia é clipado
+// pro último dia válido do mês de destino (ex.: 31/jan + 1 mês vira o último dia de fevereiro, não
+// "31 de fevereiro").
+function somarMesesComDia(dataIso, quantidadeMeses) {
+  if (!dataIso) return "";
+  const [anoStr, mesStr, diaStr] = dataIso.split("-");
+  const totalMeses = Number(anoStr) * 12 + (Number(mesStr) - 1) + quantidadeMeses;
+  const anoResultado = Math.floor(totalMeses / 12);
+  const mesResultado = (totalMeses % 12) + 1;
+  const ultimoDiaDoMesResultado = new Date(anoResultado, mesResultado, 0).getDate();
+  const diaResultado = Math.min(Number(diaStr), ultimoDiaDoMesResultado);
+  return `${anoResultado}-${String(mesResultado).padStart(2, "0")}-${String(diaResultado).padStart(2, "0")}`;
+}
+
+// 60 meses para Comercial, 30 para Residencial — e também o fallback pra Rural/Industrial/
+// classificação ausente, que o pedido original não cobriu explicitamente.
+function prazoPadraoPorClassificacao(classificacao) {
+  return classificacao === "COMERCIAL" ? "60" : "30";
+}
+
+// Proprietário de maior percentual de participação (desempate alfabético pelo nome — aqui, ao
+// contrário do backend, os nomes já estão disponíveis, então o desempate pedido é literal). Usado
+// como palpite automático de quem representa o contrato quando o imóvel tem posse partilhada — ver
+// "Múltiplos proprietários" no campo de Locador abaixo.
+function maiorProprietarioPorPercentual(proprietarios) {
+  if (proprietarios.length === 0) return null;
+  return [...proprietarios].sort((a, b) => {
+    const diferenca = Number(b.percentual) - Number(a.percentual);
+    if (diferenca !== 0) return diferenca;
+    return (a.nome || "").localeCompare(b.nome || "");
+  })[0];
+}
+
+// Só pra ANUAL (único caso em que "sempre o mesmo mês, independente do ano" é realmente verdade —
+// SEMESTRAL alterna entre dois meses por ano, MENSAL muda todo mês): deriva um ano pra um mês de
+// reajuste escolhido manualmente quando ainda não existe nenhum valor prévio de onde herdar o ano
+// (ex.: contrato antigo editado que nunca teve dataReajuste). Pega a ocorrência mais próxima do mês
+// escolhido que fique a pelo menos 12 meses de distância da Data Início — mesmo intervalo mínimo que
+// a sugestão automática (dataInicio + 12 meses) já respeita, pra nunca cair no mesmo ano do início.
+function anoParaPrimeiroReajusteAnual(dataInicioIso, mesEscolhido) {
+  if (!dataInicioIso) return "";
+  const anoInicio = Number(dataInicioIso.slice(0, 4));
+  const mesInicio = Number(dataInicioIso.slice(5, 7));
+  const ano = anoInicio + 1 + (mesEscolhido < mesInicio ? 1 : 0);
+  return String(ano);
 }
 
 // ==========================================
@@ -125,15 +180,26 @@ const BuscadorPessoa = ({ label, placeholder, endpoint, obterNome, onSelecionar 
 // "proprietarios": [{ id, nome, percentual }] do imóvel. Quando informado, o locador do contrato
 // só pode ser um deles (regra validada também no backend).
 // "locatarioFixo": { id, nome } quando o contrato é aberto a partir da tela de um locatário.
-export default function FormularioContrato({ imovelId, imovel, contrato, proprietarios = [], locatarioFixo, onClose, onSuccess }) {
+// "nomeLocatario": nome já resolvido do locatário do contrato (em modoEdicao) — o backend não inclui
+// essa relação, então quem chama precisa resolver o nome à parte (ver Imoveis/detalhes.jsx).
+export default function FormularioContrato({ imovelId, imovel, contrato, proprietarios = [], locatarioFixo, nomeLocatario, onClose, onSuccess }) {
   const modoEdicao = Boolean(contrato);
   const restringirLocador = !modoEdicao && proprietarios.length > 0;
+  // Em modoEdicao, só contratos ATIVOS podem ter o representante trocado (mesma regra do backend
+  // pra atualizarDados — ver ContratosService.atualizarDados).
+  const podeEditarLocador = modoEdicao ? contrato.status === "ATIVO" : true;
+
+  const maiorProprietario = maiorProprietarioPorPercentual(proprietarios);
 
   const [formData, setFormData] = useState({
     nome: contrato?.nome || (imovel ? `Contrato ${enderecoDoImovel(imovel)}` : ""),
     idLocador:
       contrato?.idLocador?.toString() ||
-      (proprietarios.length === 1 ? String(proprietarios[0].id) : ""),
+      (proprietarios.length === 1
+        ? String(proprietarios[0].id)
+        : maiorProprietario
+          ? String(maiorProprietario.id)
+          : ""),
     idLocatario: contrato?.idLocatario?.toString() || (locatarioFixo ? String(locatarioFixo.id) : ""),
     dataInicio: contrato?.dataInicio ? contrato.dataInicio.slice(0, 10) : "",
     dataFim: contrato?.dataFim ? contrato.dataFim.slice(0, 10) : "",
@@ -147,6 +213,33 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
   });
 
   const [arquivoSelecionado, setArquivoSelecionado] = useState(null);
+
+  // Enquanto o usuário não escolher um proprietário explicitamente, o dropdown mostra "Múltiplos
+  // proprietários" em vez do nome de quem foi auto-selecionado (maiorProprietario) — por baixo, o
+  // idLocador já está preenchido normalmente (ver formData acima). Só se aplica na criação, com mais
+  // de um proprietário; em modoEdicao o representante já é uma escolha explícita e feita, não um
+  // palpite — sempre mostra o nome real.
+  const [locadorTocadoManualmente, setLocadorTocadoManualmente] = useState(
+    modoEdicao || proprietarios.length <= 1,
+  );
+
+  // "30"/"60" (meses) ou "PERSONALIZADO". Em modo edição começa em "Personalizado" com a Data Fim
+  // já salva do contrato, sem recalcular nada sozinho (mesmo raciocínio do mês de reajuste logo
+  // abaixo: um contrato de verdade não deve ter uma data trocada só por abrir a tela de edição). Em
+  // modo criação, o padrão é 30 ou 60 meses conforme a classificação do imóvel (Residencial/
+  // Comercial — Rural/Industrial e qualquer coisa fora disso caem no fallback de 30).
+  const [prazoSelecionado, setPrazoSelecionado] = useState(() =>
+    modoEdicao ? "PERSONALIZADO" : prazoPadraoPorClassificacao(imovel?.classificacao),
+  );
+
+  // Data Fim = Data Início + prazo selecionado, enquanto o prazo não for "Personalizado" — troca de
+  // Data Início ou do prazo recalcula na hora; mudar pra "Personalizado" simplesmente para de
+  // recalcular, mantendo a última data calculada como ponto de partida pra uma correção manual.
+  useEffect(() => {
+    if (prazoSelecionado === "PERSONALIZADO") return;
+    const novaDataFim = somarMesesComDia(formData.dataInicio, Number(prazoSelecionado));
+    setFormData((prev) => (prev.dataFim === novaDataFim ? prev : { ...prev, dataFim: novaDataFim }));
+  }, [formData.dataInicio, prazoSelecionado]);
 
   // Em modo edição o mês de reajuste já vem preenchido com o valor real do contrato e não deve
   // ser recalculado sozinho (evitaria sobrescrever um contrato de verdade). Em modo criação, o
@@ -183,6 +276,33 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
     if (value !== "" && !Number.isNaN(numero) && numero > 100) return;
 
     setFormData((prev) => ({ ...prev, comissaoPercentual: value }));
+  };
+
+  // Rescisão antecipada — ação própria, independente do "Salvar Alterações" principal (mesmo
+  // raciocínio de "nome" ter sua própria chamada: rescindir é uma ação consequente demais, que
+  // encerra o contrato e libera o imóvel, pra ficar misturada com uma edição qualquer de campo).
+  const [mostrarRescisao, setMostrarRescisao] = useState(false);
+  const [dataRescisao, setDataRescisao] = useState(hojeIso);
+
+  const podeRescindir = modoEdicao && contrato.status === "ATIVO";
+
+  const handleRescindir = async () => {
+    if (!window.confirm("Confirma a rescisão deste contrato? O imóvel volta a ficar disponível para uma nova locação. Essa ação não pode ser desfeita.")) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("@gesimo:token");
+      await api.patch(
+        `/imoveis/contratos/${contrato.id}/rescisao`,
+        { dataRescisao },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      onSuccess();
+    } catch (erro) {
+      console.error("Erro ao rescindir contrato:", erro);
+      alert(mensagemDeErro(erro, "Erro ao rescindir o contrato."));
+    }
   };
 
   const handleFileChange = (e) => {
@@ -233,6 +353,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
           await api.patch(
             `/imoveis/contratos/${contrato.id}/dados`,
             {
+              idLocador: podeEditarLocador && formData.idLocador ? Number(formData.idLocador) : undefined,
               dataInicio: formData.dataInicio,
               dataFim: formData.dataFim || undefined,
               dataReajuste: formData.dataReajuste ? `${formData.dataReajuste}-01` : undefined,
@@ -331,16 +452,33 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
               <label className="block text-sm text-gray-700 mb-1">
                 Locador (Proprietário)
               </label>
-              <div className="w-full p-2 border border-gray-200 bg-gray-50 rounded-lg text-gray-500 text-sm">
-                {contrato.locador?.nome || `ID ${contrato.idLocador}`}
-              </div>
+              {podeEditarLocador && proprietarios.length > 0 ? (
+                <select
+                  name="idLocador"
+                  value={formData.idLocador}
+                  onChange={handleChange}
+                  required
+                  className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
+                >
+                  {proprietarios.map((p) => (
+                    <option key={p.id} value={String(p.id)}>
+                      {p.nome} ({formatarPercentual(p.percentual)})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="w-full p-2 border border-gray-200 bg-gray-50 rounded-lg text-gray-500 text-sm">
+                  {proprietarios.find((p) => String(p.id) === String(contrato.idLocador))?.nome ||
+                    `ID ${contrato.idLocador}`}
+                </div>
+              )}
             </div>
             <div>
               <label className="block text-sm text-gray-700 mb-1">
                 Locatário (Inquilino)
               </label>
               <div className="w-full p-2 border border-gray-200 bg-gray-50 rounded-lg text-gray-500 text-sm">
-                {contrato.locatario?.nome || `ID ${contrato.idLocatario}`}
+                {nomeLocatario || `ID ${contrato.idLocatario}`}
               </div>
             </div>
           </>
@@ -354,11 +492,20 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
                 <select
                   name="idLocador"
                   value={formData.idLocador}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    setLocadorTocadoManualmente(true);
+                    handleChange(e);
+                  }}
                   required
                   className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
                 >
-                  <option value="">Selecione um proprietário...</option>
+                  {/* Posse partilhada, ainda não tocado: a opção já vem selecionada (o de maior %,
+                      ver maiorProprietarioPorPercentual) mas aparece como "Múltiplos proprietários"
+                      em vez do nome de uma pessoa específica — escolher qualquer opção abaixo troca
+                      a exibição pro nome real daí em diante. */}
+                  {!locadorTocadoManualmente && maiorProprietario && (
+                    <option value={String(maiorProprietario.id)}>Múltiplos proprietários</option>
+                  )}
                   {proprietarios.map((p) => (
                     <option key={p.id} value={String(p.id)}>
                       {p.nome} ({formatarPercentual(p.percentual)})
@@ -419,29 +566,86 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
           <label className="block text-sm text-gray-700 mb-1">
             Data Fim (Opcional)
           </label>
-          <input
-            type="date"
-            name="dataFim"
-            value={formData.dataFim}
-            onChange={handleChange}
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
-          />
+          <select
+            value={prazoSelecionado}
+            onChange={(e) => setPrazoSelecionado(e.target.value)}
+            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
+          >
+            <option value="30">30 Meses</option>
+            <option value="60">60 Meses</option>
+            <option value="PERSONALIZADO">Personalizado</option>
+          </select>
+
+          {prazoSelecionado === "PERSONALIZADO" ? (
+            <input
+              type="date"
+              name="dataFim"
+              value={formData.dataFim}
+              onChange={handleChange}
+              className="w-full mt-2 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
+            />
+          ) : (
+            <p className="mt-1 text-xs text-gray-500">
+              {formData.dataFim
+                ? `Data fim calculada: ${formatarData(formData.dataFim)}`
+                : "Informe a Data Início para calcular."}
+            </p>
+          )}
         </div>
 
         <div>
           <label className="block text-sm text-gray-700 mb-1">
             Mês de Reajuste (Opcional)
           </label>
-          <input
-            type="month"
-            name="dataReajuste"
-            value={formData.dataReajuste}
-            onChange={(e) => {
-              setReajusteTocadoManualmente(true);
-              handleChange(e);
-            }}
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
-          />
+
+          {formData.periodicidade === "MENSAL" ? (
+            <p className="text-xs text-gray-500 p-2 border border-dashed border-gray-300 rounded-lg">
+              Periodicidade mensal: o reajuste é considerado todo mês, sem precisar de uma data fixa aqui.
+            </p>
+          ) : formData.periodicidade === "ANUAL" ? (
+            // Só aqui "sempre o mesmo mês, independente do ano" é realmente verdade — por isso o
+            // campo mostra só o mês, sem o seletor de ano nativo do <input type="month">. O ano
+            // continua sendo guardado por trás (formData.dataReajuste continua "YYYY-MM" completo);
+            // ao trocar o mês, só o ano já existente é reaproveitado (ou derivado da Data Início,
+            // se ainda não houver nenhum — ver anoParaPrimeiroReajusteAnual).
+            <select
+              value={formData.dataReajuste ? formData.dataReajuste.slice(5, 7) : ""}
+              onChange={(e) => {
+                const novoMes = e.target.value;
+                const anoExistente = formData.dataReajuste ? formData.dataReajuste.slice(0, 4) : "";
+                const ano = anoExistente || anoParaPrimeiroReajusteAnual(formData.dataInicio, Number(novoMes));
+                setReajusteTocadoManualmente(true);
+                if (ano) setFormData((prev) => ({ ...prev, dataReajuste: `${ano}-${novoMes}` }));
+              }}
+              disabled={!formData.dataReajuste && !formData.dataInicio}
+              className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white disabled:bg-gray-50 disabled:text-gray-400"
+            >
+              <option value="" disabled>
+                Informe a Data Início primeiro
+              </option>
+              {NOMES_DOS_MESES.map((nomeMes, indice) => (
+                <option key={nomeMes} value={String(indice + 1).padStart(2, "0")}>
+                  {nomeMes}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <>
+              <input
+                type="month"
+                name="dataReajuste"
+                value={formData.dataReajuste}
+                onChange={(e) => {
+                  setReajusteTocadoManualmente(true);
+                  handleChange(e);
+                }}
+                className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
+              />
+              <p className="mt-1 text-xs text-gray-500">
+                Vale só pro 1º reajuste — os seguintes acompanham a periodicidade automaticamente.
+              </p>
+            </>
+          )}
         </div>
 
         <div>
@@ -501,6 +705,52 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
             onChange={handleFileChange}
             className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100"
           />
+        </div>
+      )}
+
+      {podeRescindir && (
+        <div className="pt-4 border-t border-gray-100 mt-4">
+          {!mostrarRescisao ? (
+            <button
+              type="button"
+              onClick={() => setMostrarRescisao(true)}
+              className="text-sm font-medium text-red-600 hover:text-red-700"
+            >
+              Rescindir contrato antecipadamente
+            </button>
+          ) : (
+            <div className="p-4 rounded-xl border border-red-200 bg-red-50 space-y-3">
+              <p className="text-sm text-red-800">
+                Encerra o contrato antes do prazo e libera o imóvel para uma nova locação. A data
+                informada vira a data de fim do contrato.
+              </p>
+              <div>
+                <label className="block text-sm text-red-900 mb-1">Data da rescisão</label>
+                <input
+                  type="date"
+                  value={dataRescisao}
+                  onChange={(e) => setDataRescisao(e.target.value)}
+                  className="w-full p-2 border border-red-300 rounded-lg focus:ring-2 focus:ring-red-400 outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMostrarRescisao(false)}
+                  className="text-sm text-gray-600 hover:text-gray-800 px-3 py-1.5"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRescindir}
+                  className="text-sm font-medium bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded-lg transition-colors"
+                >
+                  Confirmar rescisão
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -17,6 +17,18 @@ export function formatarData(iso) {
   return `${dia}/${mes}/${ano}`;
 }
 
+// "Hoje" em "AAAA-MM-DD" (o que um <input type="date"> usa), a partir dos componentes LOCAIS da
+// data — não de "new Date().toISOString()", que converte pra UTC antes de formatar. No fuso de
+// Brasília (UTC-3) isso fazia o dia (e, perto da virada do mês, até o mês) "virar" três horas cedo
+// demais, nas últimas horas de qualquer dia.
+export function hojeIso() {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
 // "12,5" ou "12.5" -> 12.5. Texto vazio ou inválido -> NaN.
 export function paraNumero(texto) {
   const limpo = String(texto ?? "").trim().replace(",", ".");

@@ -31,9 +31,11 @@ export default function Locadores() {
   
   // 1. Estado para controlar o modal
   const [modalAberto, setModalAberto] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState(null);
 
   const handleDelete = async (id) => {
     if (window.confirm("Deseja realmente apagar este locador?")) {
+      setErroExclusao(null);
       try {
         const token = localStorage.getItem("@gesimo:token");
         await api.delete(`/locadores/${id}`, {
@@ -42,13 +44,17 @@ export default function Locadores() {
         carregarLocadores();
       } catch (erro) {
         console.error("Erro ao apagar locador:", erro);
-        alert(mensagemDeErro(erro, "Erro ao apagar o locador."));
+        setErroExclusao(mensagemDeErro(erro, "Erro ao apagar o locador."));
       }
     }
   };
 
+  // "Último proprietário" (ver reatribuirRepresentanteSeNecessario, microsservico-imoveis): vem como
+  // 400 do backend e precisa aparecer como um aviso claro na tela, não um alert() — por isso vira um
+  // banner (erroExclusao) em vez do alert() usado antes aqui.
   const handleHardDelete = async (id) => {
     if (window.confirm("ATENÇÃO: Deseja apagar este locador PERMANENTEMENTE? (Hard Delete)")) {
+      setErroExclusao(null);
       try {
         const token = localStorage.getItem("@gesimo:token");
         await api.delete(`/locadores/${id}/hard`, {
@@ -57,7 +63,7 @@ export default function Locadores() {
         carregarLocadores();
       } catch (erro) {
         console.error("Erro ao apagar locador permanentemente:", erro);
-        alert(mensagemDeErro(erro, "Erro ao apagar o locador permanentemente."));
+        setErroExclusao(mensagemDeErro(erro, "Erro ao apagar o locador permanentemente."));
       }
     }
   };
@@ -154,6 +160,13 @@ export default function Locadores() {
             <h1 className="text-3xl font-bold text-gray-900 mb-1 tracking-tight">Locadores</h1>
             <p className="text-gray-500 text-sm">Gerencie os locadores cadastrados.</p>
           </div>
+
+          {erroExclusao && (
+            <div className="flex items-start gap-3 p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800 mb-6">
+              <AlertTriangle size={20} className="shrink-0 mt-0.5" />
+              <p>{erroExclusao}</p>
+            </div>
+          )}
 
           <DataTable
             colunas={colunasDaTabela}

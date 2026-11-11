@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../../services/api";
 import Button from "../Button";
-import { formatarMoeda } from "../../utils/formatacao";
+import { formatarMoeda, hojeIso } from "../../utils/formatacao";
 
 // Dá baixa financeira em uma despesa já lançada (anexa comprovante + data de pagamento).
 // Separado de FormularioDespesas porque aqui a despesa já existe: só fechamos o ciclo dela.
@@ -10,7 +10,7 @@ export default function FormularioLiquidarDespesa({ despesa, onClose, onSuccess 
   // Se a despesa já estava marcada como PAGA (só faltando o comprovante), reaproveita a data de
   // pagamento já registrada em vez de sugerir hoje — evita sobrescrever a data real por engano.
   const [dataPagamento, setDataPagamento] = useState(
-    despesa.dataPagamento ? despesa.dataPagamento.slice(0, 10) : new Date().toISOString().slice(0, 10),
+    despesa.dataPagamento ? despesa.dataPagamento.slice(0, 10) : hojeIso(),
   );
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(null);

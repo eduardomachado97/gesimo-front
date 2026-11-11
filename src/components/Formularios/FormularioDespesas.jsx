@@ -3,12 +3,29 @@ import { Layers } from "lucide-react";
 import { api } from "../../services/api";
 import { criarDespesaParcelada } from "../../services/despesas";
 import { dividirEmParcelas, formatarDataISO, NUMERO_MINIMO_PARCELAS, NUMERO_MAXIMO_PARCELAS } from "../../utils/parcelamento";
-import { formatarData, formatarMoeda, numeroParaCampo, paraNumero } from "../../utils/formatacao";
+import { formatarData, formatarMoeda, numeroParaCampo, paraNumero, hojeIso } from "../../utils/formatacao";
 import CampoDecimal from "../CampoDecimal";
 import Button from "../Button";
 import { mensagemDeErro } from "../../utils/erros";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none";
+
+// Mês de referência padrão (quando o usuário ainda não escolheu um na mão): achado real (prática
+// confirmada com o usuário) — o aluguel USADO num mês só é pago com vencimento no mês SEGUINTE, então
+// pra despesas do tipo ALUGUEL a competência sugerida é o mês do vencimento MENOS 1 (mesma regra do
+// gerador automático, ver despesas-cron.service.ts). Pra qualquer outro tipo (Condomínio, IPTU...),
+// não há essa defasagem conhecida, então a sugestão é o MESMO mês do vencimento.
+function competenciaPadrao(dataVencimentoIso, tipo) {
+  if (!dataVencimentoIso) return "";
+  const mesVencimento = dataVencimentoIso.slice(0, 7); // "AAAA-MM"
+  if (tipo !== "ALUGUEL") return mesVencimento;
+
+  const [ano, mes] = mesVencimento.split("-").map(Number);
+  const totalMeses = ano * 12 + (mes - 1) - 1; // -1 mês
+  const anoResultado = Math.floor(totalMeses / 12);
+  const mesResultado = (totalMeses % 12) + 1;
+  return `${anoResultado}-${String(mesResultado).padStart(2, "0")}`;
+}
 
 // Converte o resultado de dividirEmParcelas (números/Date, só uma sugestão) no formato que os campos
 // editáveis do formulário usam (texto em pt-BR, data em "AAAA-MM-DD") — o usuário ajusta a partir daqui.
@@ -40,7 +57,14 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
     valor: "",
     tipo: "MANUTENCAO",
     dataVencimento: "",
+    competencia: "",
   });
+
+  // Enquanto o usuário não editar "Mês de referência" na mão, ele segue a Data de Vencimento e o
+  // Tipo automaticamente (ver competenciaPadrao acima) — mesmo padrão de "origem rastreada, recalcula
+  // durante a própria renderização" já usado logo abaixo para as parcelas sugeridas.
+  const [competenciaTocadaManualmente, setCompetenciaTocadaManualmente] = useState(false);
+  const [origemDaCompetencia, setOrigemDaCompetencia] = useState(null);
 
   // Lançamento parcelado (ex.: IPTU em 10x): quando ativo, "valor" passa a ser o TOTAL a dividir e
   // "dataVencimento" o vencimento sugerido da 1ª parcela — por isso reaproveitam os mesmos campos
@@ -80,11 +104,21 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files.length > 0) {
       setArquivoSelecionado(e.target.files[0]);
-      if (!dataPagamento) setDataPagamento(new Date().toISOString().slice(0, 10));
+      if (!dataPagamento) setDataPagamento(hojeIso());
     } else {
       setArquivoSelecionado(null);
     }
   };
+
+  // Recalcula o "Mês de referência" sugerido quando a Data de Vencimento ou o Tipo mudam — mesmo
+  // padrão de "origem rastreada" logo abaixo, pra não recalcular (e sobrescrever uma correção manual)
+  // a cada render.
+  const origemAtualDaCompetencia = !competenciaTocadaManualmente ? `${formData.dataVencimento}|${formData.tipo}` : null;
+  if (!competenciaTocadaManualmente && origemAtualDaCompetencia !== origemDaCompetencia) {
+    setOrigemDaCompetencia(origemAtualDaCompetencia);
+    const novaCompetencia = competenciaPadrao(formData.dataVencimento, formData.tipo);
+    setFormData((prev) => (prev.competencia === novaCompetencia ? prev : { ...prev, competencia: novaCompetencia }));
+  }
 
   // Regenera a sugestão de parcelas quando o valor total, a quantidade ou o 1º vencimento mudam —
   // feito durante a própria renderização (padrão recomendado pelo React para "ajustar um estado
@@ -159,6 +193,7 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
         valor: Number(formData.valor),
         tipo: formData.tipo,
         dataVencimento: formData.dataVencimento,
+        competencia: formData.competencia ? `${formData.competencia}-01` : undefined,
       },
       { headers: { Authorization: `Bearer ${token}` } },
     );
@@ -280,6 +315,23 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
             className={classeCampo}
           />
         </div>
+
+        {/* Só no lançamento avulso — num parcelamento (ex. IPTU em 10x) não há uma convenção de
+            "mês de referência" por parcela que valha a pena expor aqui. */}
+        {!parcelado && (
+          <div>
+            <label className="block text-sm text-gray-700 mb-1">Mês de referência</label>
+            <input
+              type="month"
+              value={formData.competencia}
+              onChange={(e) => {
+                setCompetenciaTocadaManualmente(true);
+                setFormData((prev) => ({ ...prev, competencia: e.target.value }));
+              }}
+              className={classeCampo}
+            />
+          </div>
+        )}
 
         {parcelado && (
           <div>

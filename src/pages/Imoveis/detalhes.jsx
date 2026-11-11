@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { UploadCloud, FileText, FileWarning, Edit, MapPin, ArrowLeft, Trash2, AlertCircle, AlertTriangle, CheckCircle2, UserPlus, Calculator } from "lucide-react";
+import { UploadCloud, FileText, FileWarning, Edit, MapPin, ArrowLeft, Trash2, AlertCircle, AlertTriangle, CheckCircle2, UserPlus, Calculator, Download } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Header from "../../components/Header";
 import Badge from "../../components/Badge";
@@ -18,7 +18,9 @@ import Breadcrumbs from "../../components/Breadcrumbs";
 import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { listarDespesasDoImovel } from "../../services/memoriaCalculo";
-import { excluirDespesa } from "../../services/despesas";
+import { excluirDespesa, baixarComprovanteDespesa } from "../../services/despesas";
+import { baixarArquivoContrato } from "../../services/contratos";
+import { baixarBlob } from "../../utils/download";
 import { formatarMoeda } from "../../utils/formatacao";
 import { TIPOS_DESPESA } from "../../utils/memoriaCalculo";
 import {
@@ -228,6 +230,26 @@ export default function DetalhesImovel() {
     return palavra.charAt(0).toUpperCase() + palavra.slice(1).toLowerCase();
   };
 
+  const handleBaixarContrato = async (contrato) => {
+    try {
+      const { blob, nomeArquivo } = await baixarArquivoContrato(contrato.id);
+      baixarBlob(blob, nomeArquivo);
+    } catch (erro) {
+      console.error("Erro ao baixar o arquivo do contrato:", erro);
+      alert(mensagemDeErro(erro, "Erro ao baixar o arquivo do contrato."));
+    }
+  };
+
+  const handleBaixarComprovante = async (despesa) => {
+    try {
+      const { blob, nomeArquivo } = await baixarComprovanteDespesa(despesa.id);
+      baixarBlob(blob, nomeArquivo);
+    } catch (erro) {
+      console.error("Erro ao baixar o comprovante:", erro);
+      alert(mensagemDeErro(erro, "Erro ao baixar o comprovante."));
+    }
+  };
+
   if (carregando)
     return (
       <div className="flex h-full bg-cream items-center justify-center font-sans">
@@ -262,12 +284,16 @@ export default function DetalhesImovel() {
   // pendência "silenciosa" que não se nota de relance numa lista grande) — vira o aviso âmbar acima da tabela.
   const despesasPagasSemComprovante = despesasImovel.filter((d) => d.status === "PAGA" && !d.comprovantePagamento);
 
-  // Locatário só entra por contrato: o imóvel precisa estar livre e ter proprietários para o contrato apontar um deles
+  // Locatário só entra por contrato: o imóvel precisa ter proprietários (pra o contrato apontar um
+  // deles) e ainda não ter um contrato ATIVO. Achado real: travar isso em "imovel.status ===
+  // DISPONIVEL" bloqueava o fluxo de forma pouco intuitiva — um imóvel marcado como ALUGADO no
+  // próprio cadastro (sem contrato nenhum ainda) ficava sem jeito de vincular um locatário. O que
+  // realmente importa é se já existe um contratoAtivo de verdade, não a flag de status do imóvel.
   let motivoSemLocatario = "";
   if (proprietarios.length === 0) {
     motivoSemLocatario = "Vincule ao menos um locador proprietário antes de vincular um locatário.";
-  } else if (imovel.status !== "DISPONIVEL") {
-    motivoSemLocatario = `O imóvel está ${formatarPalavra(imovel.status)}. Só é possível vincular um locatário a um imóvel disponível.`;
+  } else if (contratoAtivo) {
+    motivoSemLocatario = "Este imóvel já tem um contrato de locação ativo.";
   }
 
   const resumoLocadores =
@@ -625,12 +651,21 @@ export default function DetalhesImovel() {
                                 </Badge>
                               </td>
                               <td className="px-4 py-4 text-right">
-                                <button
-                                  onClick={() => abrirEdicaoContrato(contrato)}
-                                  className="text-brand-600 hover:text-brand-800 font-medium text-xs"
-                                >
-                                  Editar
-                                </button>
+                                <div className="flex items-center justify-end gap-3">
+                                  <button
+                                    onClick={() => handleBaixarContrato(contrato)}
+                                    className="flex items-center gap-1 text-gray-500 hover:text-gray-800 font-medium text-xs"
+                                    title="Baixar o PDF digitalizado do contrato"
+                                  >
+                                    <Download size={13} /> PDF
+                                  </button>
+                                  <button
+                                    onClick={() => abrirEdicaoContrato(contrato)}
+                                    className="text-brand-600 hover:text-brand-800 font-medium text-xs"
+                                  >
+                                    Editar
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           ))
@@ -762,8 +797,8 @@ export default function DetalhesImovel() {
                           </tr>
                         ) : (
                           despesasFiltradas.map((despesa) => {
-                            const quitada = despesa.status === "PAGA" && despesa.comprovantePagamento;
-                            const pagaSemComprovante = despesa.status === "PAGA" && !despesa.comprovantePagamento;
+                            const quitada = despesa.status === "PAGA" && despesa.temComprovante;
+                            const pagaSemComprovante = despesa.status === "PAGA" && !despesa.temComprovante;
                             return (
                               <tr key={despesa.id} className="hover:bg-gray-50/50 transition-colors group">
                                 <td className="px-4 py-4 text-gray-900 font-medium">{despesa.descricao}</td>
@@ -791,6 +826,15 @@ export default function DetalhesImovel() {
                                 </td>
                                 <td className="px-4 py-4 text-right">
                                   <div className="flex items-center justify-end gap-3">
+                                    {quitada && (
+                                      <button
+                                        onClick={() => handleBaixarComprovante(despesa)}
+                                        className="flex items-center gap-1 text-gray-500 hover:text-gray-800 font-medium text-xs"
+                                        title="Baixar o comprovante anexado"
+                                      >
+                                        <Download size={13} /> Comprovante
+                                      </button>
+                                    )}
                                     {!quitada && (
                                       <button
                                         onClick={() => setDespesaEmLiquidacao(despesa)}
@@ -878,6 +922,7 @@ export default function DetalhesImovel() {
             imovel={imovel}
             contrato={contratoEmEdicao}
             proprietarios={proprietariosParaContrato}
+            nomeLocatario={contratoEmEdicao ? nomeLocatario(contratoEmEdicao.idLocatario) : undefined}
             onClose={() => {
               setModalContratoAberto(false);
               setContratoEmEdicao(null);

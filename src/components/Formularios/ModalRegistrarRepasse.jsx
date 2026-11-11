@@ -2,8 +2,8 @@ import { useState } from "react";
 import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
 import { criarRepasse, atualizarRepasse } from "../../services/repasses";
-import { competenciaParaData, dataParaCompetencia } from "../../utils/memoriaCalculo";
-import { formatarMoeda, numeroParaCampo, paraNumero } from "../../utils/formatacao";
+import { competenciaParaData, dataParaCompetencia, mesAtual } from "../../utils/memoriaCalculo";
+import { formatarMoeda, numeroParaCampo, paraNumero, hojeIso } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
 import { enderecoDoImovel } from "../../utils/posse";
 
@@ -22,12 +22,12 @@ export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valores
 
   const [idImovel, setIdImovel] = useState(valoresIniciais?.idImovel ? String(valoresIniciais.idImovel) : imoveis.length === 1 ? String(imoveis[0].id) : "");
   const [competencia, setCompetencia] = useState(
-    valoresIniciais?.competencia ? dataParaCompetencia(valoresIniciais.competencia) : new Date().toISOString().slice(0, 7),
+    valoresIniciais?.competencia ? dataParaCompetencia(valoresIniciais.competencia) : mesAtual(),
   );
   const [valorAluguelBruto, setValorAluguelBruto] = useState(numeroParaCampo(valoresIniciais?.valorAluguelBruto ?? ""));
   const [valorComissao, setValorComissao] = useState(numeroParaCampo(valoresIniciais?.valorComissao ?? ""));
   const [valorRepassado, setValorRepassado] = useState(numeroParaCampo(valoresIniciais?.valorRepassado ?? ""));
-  const [dataRepasse, setDataRepasse] = useState(valoresIniciais?.dataRepasse ?? new Date().toISOString().slice(0, 10));
+  const [dataRepasse, setDataRepasse] = useState(valoresIniciais?.dataRepasse ?? hojeIso());
   const [formaPagamento, setFormaPagamento] = useState(valoresIniciais?.formaPagamento ?? "");
   const [observacao, setObservacao] = useState(valoresIniciais?.observacao ?? "");
   const [salvando, setSalvando] = useState(false);

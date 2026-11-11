@@ -6,18 +6,19 @@ import { buscarContaBancariaPadrao } from "../../services/contaBancaria";
 import { baixarBlob } from "../../utils/download";
 import { mensagemDeErro } from "../../utils/erros";
 import { nomeDoLocatario, documentoDoLocatario, enderecoDoImovel } from "../../utils/posse";
+import { mesAtual } from "../../utils/memoriaCalculo";
 import ModalRegistrarRepasse from "./ModalRegistrarRepasse";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
 // Modal da tela do Locador: escolhe QUAL imóvel (se o locador tiver mais de um) e o mês de referência,
-// e gera o Recibo de Aluguel — comprovante de que o corretor recebeu o aluguel do locatário e está
-// repassando ao locador o valor líquido, descontada a comissão. Nunca bloqueia por "aluguel ainda não
-// pago": o próprio PDF mostra claramente o que está pendente (mesma filosofia da Memória de Cálculo e
-// do Informe de Rendimentos).
+// e gera a Prestação de Contas de Aluguel (= "Recibo de Aluguel do Locador", mesmo documento) —
+// comprovante de que o corretor recebeu o aluguel do locatário e está repassando ao locador o valor
+// líquido, descontada a comissão. Nunca bloqueia por "aluguel ainda não pago": o próprio PDF mostra
+// claramente o que está pendente (mesma filosofia da Memória de Cálculo e do Informe de Rendimentos).
 export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locadorDocumento, imoveis = [], onClose }) {
   const [imovelEscolhido, setImovelEscolhido] = useState(imoveis.length === 1 ? String(imoveis[0].id) : "");
-  const [competencia, setCompetencia] = useState(new Date().toISOString().slice(0, 7));
+  const [competencia, setCompetencia] = useState(mesAtual());
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState(null);
   // Depois do download, se o mês não estiver pendente, oferece registrar o repasse na hora — os valores
@@ -105,7 +106,7 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
     return (
       <div className="p-6 space-y-4">
         <p className="text-sm text-gray-700">
-          Recibo de Aluguel gerado e baixado com sucesso. Gostaria de registrar este repasse agora?
+          Prestação de Contas de Aluguel gerada e baixada com sucesso. Gostaria de registrar este repasse agora?
         </p>
 
         <div className="pt-4 flex justify-end gap-3 border-t">
@@ -123,8 +124,8 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
   return (
     <form onSubmit={gerarEBaixar} className="p-6 space-y-4">
       <p className="text-sm text-gray-500">
-        Gera o Recibo de Aluguel: comprova o valor recebido do locatário, a comissão retida e o valor
-        líquido repassado a este locador no mês escolhido.
+        Gera a Prestação de Contas de Aluguel: comprova o valor recebido do locatário, a comissão retida
+        e o valor líquido repassado a este locador no mês escolhido.
       </p>
 
       <div>

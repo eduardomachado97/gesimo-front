@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
 import { atualizarIndice, buscarIndiceExterno, criarIndice } from "../../services/indices";
-import { numeroParaCampo, paraNumero } from "../../utils/formatacao";
+import { numeroParaCampo, paraNumero, hojeIso } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
 
 const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
@@ -12,7 +12,7 @@ const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm 
 // variação ACUMULADA dos últimos 12 meses — o que de fato se usa para reajustar um contrato anualmente.
 export default function FormularioIndiceEconomico({ indiceInicial, indiceId, onClose, onSuccess }) {
   const [tipo, setTipo] = useState(indiceInicial?.tipo ?? "IGPM");
-  const [dataReferencia, setDataReferencia] = useState(indiceInicial?.dataReferencia ?? new Date().toISOString().slice(0, 10));
+  const [dataReferencia, setDataReferencia] = useState(indiceInicial?.dataReferencia ?? hojeIso());
   const [valor, setValor] = useState(indiceInicial ? numeroParaCampo(indiceInicial.valorAcumulado12Meses) : "");
   const [buscandoExterno, setBuscandoExterno] = useState(false);
   const [salvando, setSalvando] = useState(false);

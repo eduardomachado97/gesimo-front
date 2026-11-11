@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, Home, Plus, FileText, Receipt, Pencil, Banknote } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, Home, Plus, FileText, Receipt, Pencil, Banknote, AlertTriangle } from 'lucide-react';
 import Sidebar from '../../components/Sidebar';
 import Header from '../../components/Header';
 import Button from '../../components/Button';
@@ -42,6 +42,7 @@ export default function DetalhesLocador() {
   const [modalRepasseAberto, setModalRepasseAberto] = useState(false);
   const [repasseEmEdicao, setRepasseEmEdicao] = useState(null);
   const [imoveis, setImoveis] = useState([]);
+  const [erroExclusao, setErroExclusao] = useState(null);
 
   const [repasses, setRepasses] = useState([]);
   const [carregandoRepasses, setCarregandoRepasses] = useState(true);
@@ -166,6 +167,7 @@ export default function DetalhesLocador() {
 
   const handleDelete = async () => {
     if (window.confirm("Deseja realmente apagar este locador?")) {
+      setErroExclusao(null);
       try {
         const token = localStorage.getItem("@gesimo:token");
         await api.delete(`/locadores/${id}`, {
@@ -174,13 +176,17 @@ export default function DetalhesLocador() {
         navigate('/locadores');
       } catch (erro) {
         console.error("Erro ao apagar locador:", erro);
-        alert(mensagemDeErro(erro, "Erro ao apagar o locador."));
+        setErroExclusao(mensagemDeErro(erro, "Erro ao apagar o locador."));
       }
     }
   };
 
+  // "Último proprietário" (ver reatribuirRepresentanteSeNecessario, microsservico-imoveis): vem como
+  // 400 do backend e precisa aparecer como um aviso claro na tela, não um alert() — por isso vira um
+  // banner (erroExclusao) em vez do alert() usado antes aqui.
   const handleHardDelete = async () => {
     if (window.confirm("ATENÇÃO: Deseja apagar este locador PERMANENTEMENTE? (Hard Delete)")) {
+      setErroExclusao(null);
       try {
         const token = localStorage.getItem("@gesimo:token");
         await api.delete(`/locadores/${id}/hard`, {
@@ -189,7 +195,7 @@ export default function DetalhesLocador() {
         navigate('/locadores');
       } catch (erro) {
         console.error("Erro ao apagar locador permanentemente:", erro);
-        alert(mensagemDeErro(erro, "Erro ao apagar o locador permanentemente."));
+        setErroExclusao(mensagemDeErro(erro, "Erro ao apagar o locador permanentemente."));
       }
     }
   };
@@ -234,6 +240,13 @@ export default function DetalhesLocador() {
             Voltar para lista
           </button>
 
+          {erroExclusao && (
+            <div className="flex items-start gap-3 p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800 mb-6">
+              <AlertTriangle size={20} className="shrink-0 mt-0.5" />
+              <p>{erroExclusao}</p>
+            </div>
+          )}
+
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mb-8">
             <div className="flex justify-between items-start mb-6">
               <div>
@@ -251,7 +264,7 @@ export default function DetalhesLocador() {
               </div>
               <div className="flex flex-wrap justify-end gap-3">
                 <Button variant="outline" icon={Receipt} onClick={() => setModalReciboAberto(true)}>
-                  Gerar Recibo de Aluguel
+                  Gerar Prestação de Contas de Aluguel
                 </Button>
                 <Button variant="outline" icon={FileText} onClick={() => setModalInformeAberto(true)}>
                   Gerar Informe de Rendimentos
@@ -491,7 +504,7 @@ export default function DetalhesLocador() {
       )}
 
       {modalReciboAberto && (
-        <ModalContainer isOpen onClose={fecharModalRecibo} title="Gerar Recibo de Aluguel">
+        <ModalContainer isOpen onClose={fecharModalRecibo} title="Gerar Prestação de Contas de Aluguel">
           <ModalGerarReciboAluguel
             locadorId={locador.id}
             locadorNome={nomeExibicao}

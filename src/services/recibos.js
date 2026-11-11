@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { extrairNomeArquivo } from "../utils/download";
 
 const corpo = (resposta) => resposta.data?.data ?? resposta.data;
 
@@ -22,18 +23,15 @@ export const baixarReciboAluguelPdf = async (params) => {
 export const prepararReciboAluguelLocatario = async ({ idImovel, idLocatario, competencia }) =>
   corpo(await api.get("/recibos/locatario/aluguel", { params: { idImovel, idLocatario, competencia } }));
 
-// Baixa o PDF do locatário. Nome/documento do locatário são resolvidos no FRONT e enviados como
-// query params — o backend só os usa para exibição/impressão.
-export const baixarReciboAluguelLocatarioPdf = async (params) => {
-  const resposta = await api.get("/recibos/locatario/aluguel/pdf", { params, responseType: "blob" });
+// Baixa o PDF do locatário. Nome/documento do locatário, e idLocador/nome/documento de cada locador
+// (proprietário do imóvel, exibidos no recibo), são resolvidos no FRONT e enviados como query params
+// — o backend só os usa para exibição/impressão (o percentual de posse de cada um vem do próprio
+// backend, nunca do front). "locadores" aqui é um array; vai como JSON porque query params são
+// strings planas.
+export const baixarReciboAluguelLocatarioPdf = async ({ locadores, ...params }) => {
+  const resposta = await api.get("/recibos/locatario/aluguel/pdf", {
+    params: { ...params, ...(locadores?.length > 0 && { locadoresJson: JSON.stringify(locadores) }) },
+    responseType: "blob",
+  });
   return extrairNomeArquivo(resposta, "recibo-de-aluguel.pdf");
 };
-
-function extrairNomeArquivo(resposta, nomePadrao) {
-  const disposicao = resposta.headers["content-disposition"] || "";
-  const nomeUtf8 = disposicao.match(/filename\*=UTF-8''([^;]+)/)?.[1];
-  const nomeArquivo = nomeUtf8
-    ? decodeURIComponent(nomeUtf8)
-    : disposicao.match(/filename="(.+)"/)?.[1] || nomePadrao;
-  return { blob: resposta.data, nomeArquivo };
-}
