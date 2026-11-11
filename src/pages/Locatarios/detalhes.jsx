@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, FileText, Plus, Receipt, Calculator } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, FileText, Plus, Receipt, Calculator, RotateCcw } from 'lucide-react';
 import Sidebar from '../../components/Sidebar';
 import Header from '../../components/Header';
 import Button from '../../components/Button';
@@ -15,6 +15,7 @@ import { ITEM_DASHBOARD } from '../../utils/breadcrumbs';
 import { api } from '../../services/api';
 import { enderecoDoImovel, nomeDoLocatario } from '../../utils/posse';
 import { mensagemDeErro } from '../../utils/erros';
+import { isAdmin } from '../../utils/auth';
 
 export default function DetalhesLocatario() {
   const { id } = useParams();
@@ -107,6 +108,21 @@ export default function DetalhesLocatario() {
     }
   };
 
+  const handleReativar = async () => {
+    if (!window.confirm("Reativar este locatário?")) return;
+
+    try {
+      const token = localStorage.getItem("@gesimo:token");
+      await api.patch(`/locatarios/${id}/reativar`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      carregarDetalhes();
+    } catch (erro) {
+      console.error("Erro ao reativar locatário:", erro);
+      alert(mensagemDeErro(erro, "Erro ao reativar o locatário."));
+    }
+  };
+
   if (carregando) {
     return (
       <div className="flex h-full bg-cream items-center justify-center font-sans">
@@ -154,6 +170,9 @@ export default function DetalhesLocatario() {
                   <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
                     {nomeExibicao}
                   </h1>
+                  {locatario.status === "INATIVO" && (
+                    <Badge variant="INATIVO">Inativo</Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 text-gray-500">
                   <MapPin size={16} />
@@ -175,8 +194,14 @@ export default function DetalhesLocatario() {
                   </Button>
                 </span>
                 <Button variant="secondary" icon={Edit} onClick={() => setModalEdicaoAberto(true)}>Editar</Button>
-                <Button variant="primary" icon={Trash2} onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white border-none">Apagar</Button>
-                {localStorage.getItem("@gesimo:role") === "ADMIN" && (
+                {locatario.status === "INATIVO" ? (
+                  isAdmin() && (
+                    <Button variant="primary" icon={RotateCcw} onClick={handleReativar} className="bg-emerald-600 hover:bg-emerald-700 text-white border-none">Reativar</Button>
+                  )
+                ) : (
+                  <Button variant="primary" icon={Trash2} onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white border-none">Apagar</Button>
+                )}
+                {isAdmin() && (
                   <Button variant="primary" icon={Trash2} onClick={handleHardDelete} className="bg-red-900 hover:bg-red-950 text-white border-none">Remoção Definitiva</Button>
                 )}
               </div>

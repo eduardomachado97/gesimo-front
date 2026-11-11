@@ -16,6 +16,12 @@ export const criarDespesaParcelada = async (payload) => corpo(await api.post("/i
 // — o caixa já foi movimentado — então isso só deve ser oferecido ao usuário para despesas EM_ABERTO.
 export const excluirDespesa = async (id) => corpo(await api.delete(`/imoveis/despesas/${id}`));
 
+// Correção pontual do mês de referência — não é um "editar despesa" completo, e por isso nunca
+// bloqueia pelo status (o caso mais comum é corrigir uma despesa já PAGA, lançada antes deste campo
+// existir ou com o mês errado por engano).
+export const atualizarCompetenciaDespesa = async (id, competenciaIso) =>
+  corpo(await api.patch(`/imoveis/despesas/${id}/competencia`, { competencia: competenciaIso }));
+
 // Baixa o comprovante de pagamento anexado na baixa financeira. O backend detecta o tipo real do
 // arquivo (PDF ou imagem) pelos bytes e já devolve o Content-Disposition com a extensão certa.
 export const baixarComprovanteDespesa = async (id) => {

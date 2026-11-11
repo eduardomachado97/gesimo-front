@@ -1,24 +1,31 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
 import { renovarSessao } from './services/api';
-import Login from './pages/Login';
-import Cadastro from './pages/Cadastro';
-import Dashboard from './pages/Dashboard'; 
-import Locadores from './pages/Locadores';
-import Locatarios from './pages/Locatarios';
-import DetalhesLocatario from './pages/Locatarios/detalhes';
-import Imoveis from './pages/Imoveis';
-import DetalhesImovel from './pages/Imoveis/detalhes';
-import DetalhesLocador from './pages/Locadores/detalhes';
-import Agendamentos from './pages/Agendamentos';
-import Irrf from './pages/Irrf';
-import GerenciarIrrf from './pages/Irrf/gerenciar';
-import ContasBancarias from './pages/ContasBancarias';
-import MemoriasCalculo from './pages/MemoriasCalculo';
-import Backup from './pages/Backup';
-import Usuarios from './pages/Usuarios';
 import ProtectedRoute from './components/ProtectedRoute';
 import BarraDeTitulo from './components/BarraDeTitulo';
+
+// Login é carregado de forma eager: é a tela que todo mundo vê primeiro, então não faz sentido
+// atrasá-la com o overhead de um chunk extra. Todo o resto só é necessário depois do login, então
+// vira um chunk próprio via lazy() — o bundle inicial deixa de carregar recharts/lucide-react/
+// date-fns de páginas que talvez nunca sejam abertas, o que importa especialmente no cliente
+// desktop (Electron carregando via file://, sem cache de CDN entre sessões).
+import Login from './pages/Login';
+const Cadastro = lazy(() => import('./pages/Cadastro'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Locadores = lazy(() => import('./pages/Locadores'));
+const Locatarios = lazy(() => import('./pages/Locatarios'));
+const DetalhesLocatario = lazy(() => import('./pages/Locatarios/detalhes'));
+const Imoveis = lazy(() => import('./pages/Imoveis'));
+const DetalhesImovel = lazy(() => import('./pages/Imoveis/detalhes'));
+const DetalhesLocador = lazy(() => import('./pages/Locadores/detalhes'));
+const Agendamentos = lazy(() => import('./pages/Agendamentos'));
+const Irrf = lazy(() => import('./pages/Irrf'));
+const GerenciarIrrf = lazy(() => import('./pages/Irrf/gerenciar'));
+const ContasBancarias = lazy(() => import('./pages/ContasBancarias'));
+const MemoriasCalculo = lazy(() => import('./pages/MemoriasCalculo'));
+const Repasses = lazy(() => import('./pages/Repasses'));
+const Backup = lazy(() => import('./pages/Backup'));
+const Usuarios = lazy(() => import('./pages/Usuarios'));
 
 export default function App() {
   // O access token vive só em memória e se perde a cada reload — por isso, antes de decidir se
@@ -60,7 +67,16 @@ export default function App() {
           </div>
         ) : (
           <Router>
-            <Routes>
+            {/* Suspense cobre só as rotas que são lazy — Login (acima) nunca passa por aqui, então
+                a tela inicial não mostra esse fallback nem por um instante. */}
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-white text-sm text-gray-400">
+                  Carregando...
+                </div>
+              }
+            >
+              <Routes>
               {/* <!-- Rota raiz (/) renderiza o Login --> */}
               <Route path="/" element={<Login />} />
 
@@ -94,13 +110,15 @@ export default function App() {
 
               {/* <!-- Consulta geral das memórias de cálculo já geradas --> */}
               <Route path="/memorias-calculo" element={<ProtectedRoute><MemoriasCalculo /></ProtectedRoute>} />
+              <Route path="/repasses" element={<ProtectedRoute><Repasses /></ProtectedRoute>} />
 
               {/* <!-- Backup/restauração: só existe de verdade dentro do executável desktop --> */}
               <Route path="/backup" element={<ProtectedRoute role="ADMIN"><Backup /></ProtectedRoute>} />
 
               {/* <!-- Usuários: gerenciar contas, incluindo resetar senha de quem esqueceu --> */}
               <Route path="/usuarios" element={<ProtectedRoute role="ADMIN"><Usuarios /></ProtectedRoute>} />
-            </Routes>
+              </Routes>
+            </Suspense>
           </Router>
         )}
       </div>

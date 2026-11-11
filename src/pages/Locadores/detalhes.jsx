@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, Home, Plus, FileText, Receipt, Pencil, Banknote, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, Home, Plus, FileText, Receipt, Pencil, Banknote, AlertTriangle, Download, ShieldAlert, RotateCcw } from 'lucide-react';
 import Sidebar from '../../components/Sidebar';
 import Header from '../../components/Header';
 import Button from '../../components/Button';
@@ -16,7 +16,8 @@ import { ITEM_DASHBOARD } from '../../utils/breadcrumbs';
 import { api } from '../../services/api';
 import { isAdmin } from '../../utils/auth';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
-import { listarRepasses, excluirRepasse } from '../../services/repasses';
+import { listarRepasses, excluirRepasse, excluirRepasseDefinitivo, baixarComprovanteRepasse } from '../../services/repasses';
+import { baixarBlob } from '../../utils/download';
 import {
   enderecoDoImovel,
   formatarPercentual,
@@ -127,6 +128,28 @@ export default function DetalhesLocador() {
     }
   };
 
+  const excluirRegistroDeRepasseDefinitivamente = async (repasse) => {
+    if (!window.confirm(`ATENÇÃO: excluir DEFINITIVAMENTE o repasse de ${formatarData(repasse.competencia)} (${formatarMoeda(repasse.valorRepassado)})? Essa ação não pode ser desfeita.`)) return;
+
+    try {
+      await excluirRepasseDefinitivo(repasse.id);
+      carregarRepasses();
+    } catch (erro) {
+      console.error('Erro ao excluir repasse definitivamente:', erro);
+      alert(mensagemDeErro(erro, 'Erro ao excluir o repasse definitivamente.'));
+    }
+  };
+
+  const handleBaixarComprovanteRepasse = async (repasse) => {
+    try {
+      const { blob, nomeArquivo } = await baixarComprovanteRepasse(repasse.id);
+      baixarBlob(blob, nomeArquivo);
+    } catch (erro) {
+      console.error('Erro ao baixar o comprovante do repasse:', erro);
+      alert(mensagemDeErro(erro, 'Erro ao baixar o comprovante do repasse.'));
+    }
+  };
+
   // Fecha o modal de recibo e recarrega os repasses — o atalho pós-recibo pode ter criado um novo
   const fecharModalRecibo = () => {
     setModalReciboAberto(false);
@@ -200,6 +223,22 @@ export default function DetalhesLocador() {
     }
   };
 
+  const handleReativar = async () => {
+    if (!window.confirm("Reativar este locador?")) return;
+
+    setErroExclusao(null);
+    try {
+      const token = localStorage.getItem("@gesimo:token");
+      const resposta = await api.patch(`/locadores/${id}/reativar`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setLocador((prev) => ({ ...prev, ...(resposta.data.data || resposta.data) }));
+    } catch (erro) {
+      console.error("Erro ao reativar locador:", erro);
+      setErroExclusao(mensagemDeErro(erro, "Erro ao reativar o locador."));
+    }
+  };
+
   if (carregando) {
     return (
       <div className="flex h-full bg-cream items-center justify-center font-sans">
@@ -254,6 +293,9 @@ export default function DetalhesLocador() {
                   <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
                     {nomeExibicao}
                   </h1>
+                  {locador.status === "INATIVO" && (
+                    <Badge variant="INATIVO">Inativo</Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 text-gray-500">
                   <MapPin size={16} />
@@ -270,8 +312,14 @@ export default function DetalhesLocador() {
                   Gerar Informe de Rendimentos
                 </Button>
                 <Button variant="secondary" icon={Edit} onClick={() => setModalEdicaoAberto(true)}>Editar</Button>
-                <Button variant="primary" icon={Trash2} onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white border-none">Apagar</Button>
-                {localStorage.getItem("@gesimo:role") === "ADMIN" && (
+                {locador.status === "INATIVO" ? (
+                  isAdmin() && (
+                    <Button variant="primary" icon={RotateCcw} onClick={handleReativar} className="bg-emerald-600 hover:bg-emerald-700 text-white border-none">Reativar</Button>
+                  )
+                ) : (
+                  <Button variant="primary" icon={Trash2} onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white border-none">Apagar</Button>
+                )}
+                {isAdmin() && (
                   <Button variant="primary" icon={Trash2} onClick={handleHardDelete} className="bg-red-900 hover:bg-red-950 text-white border-none">Remoção Definitiva</Button>
                 )}
               </div>
@@ -418,13 +466,14 @@ export default function DetalhesLocador() {
                       <th className="px-4 py-3 font-medium">Repassado</th>
                       <th className="px-4 py-3 font-medium">Data do repasse</th>
                       <th className="px-4 py-3 font-medium">Forma</th>
-                      {isAdmin() && <th className="px-4 py-3 font-medium text-right">Ações</th>}
+                      <th className="px-4 py-3 font-medium">Comprovante</th>
+                      <th className="px-4 py-3 font-medium text-right">Ações</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {repasses.length === 0 ? (
                       <tr>
-                        <td colSpan={isAdmin() ? 8 : 7} className="px-4 py-4 text-gray-500 italic">
+                        <td colSpan={9} className="px-4 py-4 text-gray-500 italic">
                           Nenhum repasse registrado{filtroImovelRepasse || filtroDataInicio || filtroDataFim ? " para este filtro." : " ainda."}
                         </td>
                       </tr>
@@ -438,30 +487,61 @@ export default function DetalhesLocador() {
                           <td className="px-4 py-4 font-medium text-emerald-700">{formatarMoeda(repasse.valorRepassado)}</td>
                           <td className="px-4 py-4 text-gray-500">{formatarData(repasse.dataRepasse)}</td>
                           <td className="px-4 py-4 text-gray-500">{repasse.formaPagamento || "—"}</td>
-                          {isAdmin() && (
-                            <td className="px-4 py-4 text-right">
-                              <div className="flex justify-end gap-1">
+                          <td className="px-4 py-4">
+                            {repasse.temComprovante ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Com comprovante
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                Sem comprovante
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-4 text-right">
+                            <div className="flex justify-end gap-1">
+                              {repasse.temComprovante && (
                                 <button
                                   type="button"
-                                  onClick={() => setRepasseEmEdicao(repasse)}
-                                  title="Editar"
-                                  aria-label={`Editar repasse de ${formatarData(repasse.competencia)}`}
+                                  onClick={() => handleBaixarComprovanteRepasse(repasse)}
+                                  title="Baixar comprovante"
+                                  aria-label={`Baixar comprovante do repasse de ${formatarData(repasse.competencia)}`}
                                   className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
                                 >
-                                  <Pencil size={16} />
+                                  <Download size={16} />
                                 </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setRepasseEmEdicao(repasse)}
+                                title="Editar"
+                                aria-label={`Editar repasse de ${formatarData(repasse.competencia)}`}
+                                className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
+                              >
+                                <Pencil size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => excluirRegistroDeRepasse(repasse)}
+                                title="Excluir"
+                                aria-label={`Excluir repasse de ${formatarData(repasse.competencia)}`}
+                                className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                              {isAdmin() && (
                                 <button
                                   type="button"
-                                  onClick={() => excluirRegistroDeRepasse(repasse)}
-                                  title="Excluir"
-                                  aria-label={`Excluir repasse de ${formatarData(repasse.competencia)}`}
-                                  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                                  onClick={() => excluirRegistroDeRepasseDefinitivamente(repasse)}
+                                  title="Excluir definitivamente"
+                                  aria-label={`Excluir definitivamente o repasse de ${formatarData(repasse.competencia)}`}
+                                  className="p-2 text-red-400 hover:text-red-700 hover:bg-red-50 rounded-full transition-colors"
                                 >
-                                  <Trash2 size={16} />
+                                  <ShieldAlert size={16} />
                                 </button>
-                              </div>
-                            </td>
-                          )}
+                              )}
+                            </div>
+                          </td>
                         </tr>
                       ))
                     )}

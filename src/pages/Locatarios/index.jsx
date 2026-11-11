@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Users, Eye, Edit, Trash2, AlertTriangle } from "lucide-react"; // Usando 'Users' para representar locatários
+import { Plus, Users, Eye, Edit, Trash2, AlertTriangle, RotateCcw, History } from "lucide-react"; // Usando 'Users' para representar locatários
 import Sidebar from "../../components/Sidebar";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
@@ -14,6 +14,7 @@ import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 
 import { api } from "../../services/api";
 import { mensagemDeErro } from "../../utils/erros";
+import { isAdmin } from "../../utils/auth";
 
 export default function Locatarios() {
   const [menuAberto, setMenuAberto] = useState(() => {
@@ -27,6 +28,7 @@ export default function Locatarios() {
   const [totalRegistros, setTotalRegistros] = useState(0);
   const [carregando, setCarregando] = useState(false);
   const [modalAberto, setModalAberto] = useState(false);
+  const [mostrarInativados, setMostrarInativados] = useState(false);
   const navigate = useNavigate();
 
   // A lista é paginada no servidor, então a busca também é feita lá (filtrar só a página atual
@@ -78,6 +80,21 @@ export default function Locatarios() {
     }
   };
 
+  const handleReativar = async (id) => {
+    if (!window.confirm("Reativar este locatário?")) return;
+
+    try {
+      const token = localStorage.getItem("@gesimo:token");
+      await api.patch(`/locatarios/${id}/reativar`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      carregarLocatarios();
+    } catch (erro) {
+      console.error("Erro ao reativar locatário:", erro);
+      alert(mensagemDeErro(erro, "Erro ao reativar o locatário."));
+    }
+  };
+
 
   // Colunas espelhando perfeitamente o design do mockup image_eed73b.jpg
   const colunasDaTabela = [
@@ -98,7 +115,12 @@ export default function Locatarios() {
 
     try {
       const resposta = await api.get("/locatarios", {
-        params: { page: paginaAtual, limit: 10, busca: buscaAtual || undefined },
+        params: {
+          page: paginaAtual,
+          limit: 10,
+          busca: buscaAtual || undefined,
+          status: mostrarInativados ? "INATIVO" : undefined,
+        },
         headers: {
           Authorization: `Bearer ${token}`
         }
@@ -107,7 +129,6 @@ export default function Locatarios() {
       if (idRequisicao !== ultimaRequisicao.current) return;
 
       const dadosBrutos = resposta.data.data || resposta.data;
-      const isAdmin = localStorage.getItem("@gesimo:role") === "ADMIN";
 
       // Normalizando os dados do Prisma para a exibição limpa na tabela
       const locatariosFormatados = dadosBrutos.map((loc) => {
@@ -116,14 +137,16 @@ export default function Locatarios() {
           ...loc,
           nomeExibicao: isPF ? loc.pessoaFisica.nome : loc.pessoaJuridica?.razaoSocial || "N/A",
           documentoExibicao: isPF ? loc.pessoaFisica.cpf : loc.pessoaJuridica?.cnpj || "N/A",
-          contratos: loc.contratosCount, 
+          contratos: loc.contratosCount,
           acoes: (
             <MenuAcoes
               opcoes={[
                 { label: "Visualizar", icon: Eye, atalho: true, onClick: () => navigate(`/locatarios/${loc.id}`) },
                 { label: "Editar", icon: Edit, onClick: () => navigate(`/locatarios/${loc.id}?edit=true`) },
-                { label: "Apagar", icon: Trash2, danger: true, onClick: () => handleDelete(loc.id) },
-                ...(isAdmin ? [{ label: "Remoção Definitiva", icon: AlertTriangle, danger: true, onClick: () => handleHardDelete(loc.id) }] : [])
+                ...(loc.status === "INATIVO"
+                  ? (isAdmin() ? [{ label: "Reativar", icon: RotateCcw, onClick: () => handleReativar(loc.id) }] : [])
+                  : [{ label: "Apagar", icon: Trash2, danger: true, onClick: () => handleDelete(loc.id) }]),
+                ...(isAdmin() ? [{ label: "Remoção Definitiva", icon: AlertTriangle, danger: true, onClick: () => handleHardDelete(loc.id) }] : [])
               ]}
             />
           )
@@ -140,7 +163,7 @@ export default function Locatarios() {
     } finally {
       if (idRequisicao === ultimaRequisicao.current) setCarregando(false);
     }
-  }, [paginaAtual, buscaAtual]);
+  }, [paginaAtual, buscaAtual, mostrarInativados]);
 
   useEffect(() => {
     setNomeUsuario(localStorage.getItem("@gesimo:nome") || "Usuário");
@@ -166,11 +189,27 @@ export default function Locatarios() {
 
         <main className="p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col">
           <Breadcrumbs itens={[ITEM_DASHBOARD, { label: "Locatários" }]} />
-          <div className="mb-8 flex items-center gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-8">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 mb-1 tracking-tight">Locatários</h1>
-              <p className="text-gray-500 text-sm">Gerencie os locatários cadastrados.</p>
+              <p className="text-gray-500 text-sm">
+                {mostrarInativados
+                  ? "Locatários inativados (exclusão lógica) — reative para voltarem ao catálogo."
+                  : "Gerencie os locatários cadastrados."}
+              </p>
             </div>
+            {isAdmin() && (
+              <Button
+                variant={mostrarInativados ? "primary" : "outline"}
+                icon={mostrarInativados ? Users : History}
+                onClick={() => {
+                  setMostrarInativados((atual) => !atual);
+                  setConsulta((atual) => ({ ...atual, pagina: 1 }));
+                }}
+              >
+                {mostrarInativados ? "Ver locatários ativos" : "Ver inativados"}
+              </Button>
+            )}
           </div>
 
           <DataTable
@@ -187,7 +226,9 @@ export default function Locatarios() {
             mensagemVazia={
               buscaAtual
                 ? `Nenhum locatário encontrado para "${buscaAtual}".`
-                : "Nenhum registro encontrado."
+                : mostrarInativados
+                  ? "Nenhum locatário inativado."
+                  : "Nenhum registro encontrado."
             }
           />
 

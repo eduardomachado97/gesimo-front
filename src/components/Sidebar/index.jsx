@@ -1,5 +1,5 @@
 import React from "react";
-import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings, Landmark, FileSpreadsheet, DownloadCloud, UserCog } from "lucide-react";
+import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings, Landmark, FileSpreadsheet, DownloadCloud, UserCog, Banknote } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { isAdmin } from "../../utils/auth";
 import { encerrarSessao } from "../../services/api";
@@ -25,6 +25,7 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
     { icon: Users, label: "Locatários", path: "/locatarios" },
     { icon: Home, label: "Imóveis", path: "/imoveis" },
     { icon: FileSpreadsheet, label: "Memórias de Cálculo", path: "/memorias-calculo" },
+    { icon: Banknote, label: "Repasses", path: "/repasses" },
     { icon: Calendar, label: "Agenda", path: "/agendamentos"},
     { icon: Percent, label: "Índices e Tabelas IR", path: "/irrf" },
     { icon: Settings, label: "Gerenciar Índices e IR", path: "/irrf/gerenciar", adminOnly: true },

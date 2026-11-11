@@ -1,26 +1,54 @@
 import { useState } from "react";
 import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
-import { criarRepasse, atualizarRepasse } from "../../services/repasses";
+import { criarRepasse, atualizarRepasse, baixarComprovanteRepasse } from "../../services/repasses";
 import { competenciaParaData, dataParaCompetencia, mesAtual } from "../../utils/memoriaCalculo";
 import { formatarMoeda, numeroParaCampo, paraNumero, hojeIso } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
+import { baixarBlob } from "../../utils/download";
 import { enderecoDoImovel } from "../../utils/posse";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
-// Registra (ou edita) um repasse (locador recebeu o valor líquido do aluguel de um mês). Três modos:
-// - "valoresIniciais" informado, sem "repasseId" (atalho pós-Recibo de Aluguel): imóvel/mês/valores já
-//   vêm calculados e ficam fixos — só falta confirmar a data do repasse e a forma de pagamento.
-// - "repasseId" informado (editar um repasse já existente, ADMIN): imóvel/mês continuam fixos (a API
-//   não aceita mudá-los — ver AtualizarRepasseDto), mas os valores/data/forma/observação são editáveis.
-// - nem um nem outro (tela de Repasses, registro manual): tudo é digitado, inclusive o imóvel.
-export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valoresIniciais, repasseId, onClose, onSuccess }) {
+// Registra (ou edita) um repasse (locador recebeu o valor líquido do aluguel de um mês). Combina 2
+// eixos independentes — "locador fixo ou escolhido" e "imóvel fixo ou escolhido" — nos modos:
+// - locadorId fixo + imoveis por dropdown: registro manual na seção de Repasses do Locador.
+// - imovelFixo fixo + locadores por dropdown: registro em contexto na aba Repasses do Imóvel.
+// - nem locadorId nem imovelFixo: registro na tela central (locadores+imoveis, ambos por dropdown).
+// - "valoresIniciais" informado, sem "repasseId" (atalho pós-Recibo de Aluguel): imóvel+mês+valores já
+//   vêm calculados e ficam fixos — só falta confirmar a data do repasse, a forma de pagamento e,
+//   opcionalmente, anexar o comprovante.
+// - "repasseId" informado (editar um repasse já existente): imóvel+mês continuam fixos (a API não
+//   aceita mudá-los — ver AtualizarRepasseDto), mas os valores/data/forma/observação/comprovante são
+//   editáveis.
+export default function ModalRegistrarRepasse({
+  locadorId,
+  locadorNomeFixo,
+  locadores = [],
+  imovelFixo,
+  imoveis = [],
+  valoresIniciais,
+  repasseId,
+  onClose,
+  onSuccess,
+}) {
   const editando = Boolean(repasseId);
-  const identidadeFixa = Boolean(valoresIniciais); // imóvel/mês não mudam nem no atalho pós-recibo nem na edição
+  const identidadeFixa = Boolean(valoresIniciais); // imóvel+mês não mudam nem no atalho pós-recibo nem na edição
   const valoresFixos = identidadeFixa && !editando; // só o atalho pós-recibo trava os 3 valores
+  const imovelEhFixo = identidadeFixa || Boolean(imovelFixo); // valoresIniciais OU vindo da aba do Imóvel
 
-  const [idImovel, setIdImovel] = useState(valoresIniciais?.idImovel ? String(valoresIniciais.idImovel) : imoveis.length === 1 ? String(imoveis[0].id) : "");
+  const [idLocadorSelecionado, setIdLocadorSelecionado] = useState(
+    locadorId ? String(locadorId) : locadores.length === 1 ? String(locadores[0].id) : "",
+  );
+  const [idImovel, setIdImovel] = useState(
+    valoresIniciais?.idImovel
+      ? String(valoresIniciais.idImovel)
+      : imovelFixo
+        ? String(imovelFixo.id)
+        : imoveis.length === 1
+          ? String(imoveis[0].id)
+          : "",
+  );
   const [competencia, setCompetencia] = useState(
     valoresIniciais?.competencia ? dataParaCompetencia(valoresIniciais.competencia) : mesAtual(),
   );
@@ -30,8 +58,21 @@ export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valores
   const [dataRepasse, setDataRepasse] = useState(valoresIniciais?.dataRepasse ?? hojeIso());
   const [formaPagamento, setFormaPagamento] = useState(valoresIniciais?.formaPagamento ?? "");
   const [observacao, setObservacao] = useState(valoresIniciais?.observacao ?? "");
+  const [arquivo, setArquivo] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
+
+  const idLocadorFinal = locadorId ?? idLocadorSelecionado;
+
+  const handleBaixarComprovanteAtual = async () => {
+    try {
+      const { blob, nomeArquivo } = await baixarComprovanteRepasse(repasseId);
+      baixarBlob(blob, nomeArquivo);
+    } catch (erroRequisicao) {
+      console.error("Erro ao baixar o comprovante:", erroRequisicao);
+      setErro(mensagemDeErro(erroRequisicao, "Erro ao baixar o comprovante."));
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,8 +81,15 @@ export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valores
     const comissao = paraNumero(valorComissao);
     const repassado = paraNumero(valorRepassado);
 
-    if (!idImovel || !dataRepasse || !Number.isFinite(bruto) || !Number.isFinite(comissao) || !Number.isFinite(repassado)) {
-      setErro("Preencha o imóvel, o mês, os valores e a data do repasse.");
+    if (
+      !idLocadorFinal ||
+      !idImovel ||
+      !dataRepasse ||
+      !Number.isFinite(bruto) ||
+      !Number.isFinite(comissao) ||
+      !Number.isFinite(repassado)
+    ) {
+      setErro("Preencha o locador, o imóvel, o mês, os valores e a data do repasse.");
       return;
     }
 
@@ -49,27 +97,34 @@ export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valores
     setSalvando(true);
     try {
       if (editando) {
-        await atualizarRepasse(repasseId, {
-          valorAluguelBruto: bruto,
-          valorComissao: comissao,
-          valorRepassado: repassado,
-          dataRepasse,
-          formaPagamento: formaPagamento || undefined,
-          observacao: observacao || undefined,
-        });
+        await atualizarRepasse(
+          repasseId,
+          {
+            valorAluguelBruto: bruto,
+            valorComissao: comissao,
+            valorRepassado: repassado,
+            dataRepasse,
+            formaPagamento: formaPagamento || undefined,
+            observacao: observacao || undefined,
+          },
+          arquivo,
+        );
       } else {
-        await criarRepasse({
-          idLocador: locadorId,
-          idImovel: Number(idImovel),
-          idContrato: valoresIniciais?.idContrato ?? undefined,
-          competencia: competenciaParaData(competencia),
-          valorAluguelBruto: bruto,
-          valorComissao: comissao,
-          valorRepassado: repassado,
-          dataRepasse,
-          formaPagamento: formaPagamento || undefined,
-          observacao: observacao || undefined,
-        });
+        await criarRepasse(
+          {
+            idLocador: idLocadorFinal,
+            idImovel: Number(idImovel),
+            idContrato: valoresIniciais?.idContrato ?? undefined,
+            competencia: competenciaParaData(competencia),
+            valorAluguelBruto: bruto,
+            valorComissao: comissao,
+            valorRepassado: repassado,
+            dataRepasse,
+            formaPagamento: formaPagamento || undefined,
+            observacao: observacao || undefined,
+          },
+          arquivo,
+        );
       }
       onSuccess();
     } catch (erroRequisicao) {
@@ -85,7 +140,7 @@ export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valores
       {valoresFixos && (
         <p className="text-sm text-gray-500">
           Os valores abaixo já foram calculados a partir do Recibo de Aluguel gerado. Confirme a data em
-          que o repasse foi feito (e, se quiser, a forma de pagamento).
+          que o repasse foi feito (e, se quiser, a forma de pagamento e o comprovante).
         </p>
       )}
       {editando && (
@@ -96,11 +151,40 @@ export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valores
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {!locadorId && (
+          <div className="md:col-span-2">
+            <label htmlFor="repasse-locador" className="block text-sm text-gray-700 mb-1">Locador</label>
+            {editando ? (
+              // Editar não muda o locador (a API não aceita — ver AtualizarRepasseDto); mostrar como
+              // dropdown funcional aqui enganaria o usuário, já que a escolha seria ignorada ao salvar.
+              <div className="px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-700">
+                {locadorNomeFixo || `Locador #${valoresIniciais?.idLocador ?? ""}`}
+              </div>
+            ) : (
+              <select
+                id="repasse-locador"
+                value={idLocadorSelecionado}
+                onChange={(e) => setIdLocadorSelecionado(e.target.value)}
+                className={classeCampo}
+              >
+                <option value="">Selecione um locador...</option>
+                {locadores.map((locador) => (
+                  <option key={locador.id} value={String(locador.id)}>{locador.nome}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
         <div>
           <label htmlFor="repasse-imovel" className="block text-sm text-gray-700 mb-1">Imóvel</label>
-          {identidadeFixa ? (
+          {imovelEhFixo ? (
             <div className="px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-700">
-              {imoveis.find((i) => String(i.id) === idImovel) ? enderecoDoImovel(imoveis.find((i) => String(i.id) === idImovel)) : `Imóvel #${idImovel}`}
+              {imovelFixo
+                ? imovelFixo.endereco
+                : imoveis.find((i) => String(i.id) === idImovel)
+                  ? enderecoDoImovel(imoveis.find((i) => String(i.id) === idImovel))
+                  : `Imóvel #${idImovel}`}
             </div>
           ) : (
             <select id="repasse-imovel" value={idImovel} onChange={(e) => setIdImovel(e.target.value)} className={classeCampo}>
@@ -168,6 +252,33 @@ export default function ModalRegistrarRepasse({ locadorId, imoveis = [], valores
         <div className="md:col-span-2">
           <label htmlFor="repasse-observacao" className="block text-sm text-gray-700 mb-1">Observação <span className="text-gray-400">(opcional)</span></label>
           <input id="repasse-observacao" type="text" value={observacao} onChange={(e) => setObservacao(e.target.value)} className={classeCampo} />
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="repasse-comprovante" className="block text-sm text-gray-700 mb-1">
+            Comprovante <span className="text-gray-400">(opcional)</span>
+          </label>
+          <input
+            id="repasse-comprovante"
+            type="file"
+            accept=".pdf,image/*"
+            onChange={(e) => setArquivo(e.target.files?.[0] || null)}
+            className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100"
+          />
+          {editando && valoresIniciais?.temComprovante && (
+            <button
+              type="button"
+              onClick={handleBaixarComprovanteAtual}
+              className="text-xs text-brand-600 hover:text-brand-800 mt-1"
+            >
+              Baixar comprovante atual
+            </button>
+          )}
+          <p className="text-xs text-gray-500 mt-1">
+            {editando
+              ? "Enviar um novo arquivo substitui o comprovante atual. Deixe em branco pra manter o que já está anexado."
+              : "Pode ser anexado depois também, editando o repasse."}
+          </p>
         </div>
       </div>
 

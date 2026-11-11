@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { UploadCloud, FileText, FileWarning, Edit, MapPin, ArrowLeft, Trash2, AlertCircle, AlertTriangle, CheckCircle2, UserPlus, Calculator, Download } from "lucide-react";
+import { FileText, FileWarning, Edit, MapPin, ArrowLeft, Trash2, AlertCircle, AlertTriangle, CheckCircle2, UserPlus, Calculator, Download, Banknote, Pencil, ShieldAlert, RotateCcw } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Header from "../../components/Header";
 import Badge from "../../components/Badge";
@@ -11,15 +11,19 @@ import FormularioContrato from "../../components/Formularios/FormularioContrato"
 import FormularioDespesa from "../../components/Formularios/FormularioDespesas";
 import FormularioLiquidarDespesa from "../../components/Formularios/FormularioLiquidarDespesa";
 import ModalExcluirDespesa from "../../components/Formularios/ModalExcluirDespesa";
+import ModalEditarCompetencia from "../../components/Formularios/ModalEditarCompetencia";
 import EditorPosseImovel from "../../components/Formularios/EditorPosseImovel";
 import ModalGerarMemoriaCalculo from "../../components/Formularios/ModalGerarMemoriaCalculo";
 import ModalGerarInformeRendimentos from "../../components/Formularios/ModalGerarInformeRendimentos";
+import ModalRegistrarRepasse from "../../components/Formularios/ModalRegistrarRepasse";
 import Breadcrumbs from "../../components/Breadcrumbs";
 import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { listarDespesasDoImovel } from "../../services/memoriaCalculo";
 import { excluirDespesa, baixarComprovanteDespesa } from "../../services/despesas";
 import { baixarArquivoContrato } from "../../services/contratos";
+import { listarRepasses, excluirRepasse, excluirRepasseDefinitivo, baixarComprovanteRepasse } from "../../services/repasses";
+import { isAdmin } from "../../utils/auth";
 import { baixarBlob } from "../../utils/download";
 import { formatarMoeda } from "../../utils/formatacao";
 import { TIPOS_DESPESA } from "../../utils/memoriaCalculo";
@@ -30,6 +34,7 @@ import {
   nomeDoLocador,
   nomeDoLocatario,
   proprietariosParaEstado,
+  separarRuaEComplemento,
   somaPosse,
 } from "../../utils/posse";
 
@@ -61,7 +66,15 @@ export default function DetalhesImovel() {
   const [filtroDespesas, setFiltroDespesas] = useState({ ...FILTRO_DESPESAS_VAZIO, ...location.state?.filtroInicial });
   const [despesaEmLiquidacao, setDespesaEmLiquidacao] = useState(null);
   const [despesaParaExcluir, setDespesaParaExcluir] = useState(null);
+  const [despesaEditandoCompetencia, setDespesaEditandoCompetencia] = useState(null);
   const [excluindoDespesa, setExcluindoDespesa] = useState(false);
+  const [repassesImovel, setRepassesImovel] = useState([]);
+  const [carregandoRepassesImovel, setCarregandoRepassesImovel] = useState(true);
+  const [filtroRepasseLocador, setFiltroRepasseLocador] = useState("");
+  const [filtroRepasseDataInicio, setFiltroRepasseDataInicio] = useState("");
+  const [filtroRepasseDataFim, setFiltroRepasseDataFim] = useState("");
+  const [modalRepasseAberto, setModalRepasseAberto] = useState(false);
+  const [repasseEmEdicao, setRepasseEmEdicao] = useState(null);
   // Nomes resolvidos por ID (o imóvel e o contrato só guardam idLocador/idLocatario)
   const [nomesLocadores, setNomesLocadores] = useState({});
   const [nomesLocatarios, setNomesLocatarios] = useState({});
@@ -76,6 +89,7 @@ export default function DetalhesImovel() {
     { id: "visao-geral", label: "Visão Geral" },
     { id: "contratos", label: "Contratos" },
     { id: "despesas", label: "Despesas" },
+    { id: "repasses", label: "Repasses" },
   ];
 
   useEffect(() => {
@@ -144,6 +158,60 @@ export default function DetalhesImovel() {
       alert(mensagemDeErro(erro, "Erro ao excluir a despesa."));
     } finally {
       setExcluindoDespesa(false);
+    }
+  };
+
+  // Repasses deste imóvel (de qualquer locador) — refeita sempre que o imóvel ou os filtros
+  // (locador/período) mudam.
+  const carregarRepassesImovel = useCallback(() => {
+    if (!id) return;
+    setCarregandoRepassesImovel(true);
+    listarRepasses({
+      idImovel: id,
+      idLocador: filtroRepasseLocador || undefined,
+      dataInicio: filtroRepasseDataInicio || undefined,
+      dataFim: filtroRepasseDataFim || undefined,
+    })
+      .then((dados) => setRepassesImovel(Array.isArray(dados) ? dados : []))
+      .catch((erro) => console.error("Erro ao carregar repasses do imóvel:", erro))
+      .finally(() => setCarregandoRepassesImovel(false));
+  }, [id, filtroRepasseLocador, filtroRepasseDataInicio, filtroRepasseDataFim]);
+
+  useEffect(() => {
+    carregarRepassesImovel();
+  }, [carregarRepassesImovel]);
+
+  const excluirRegistroDeRepasseImovel = async (repasse) => {
+    if (!window.confirm(`Excluir o repasse de ${formatarData(repasse.competencia)} (${formatarMoeda(repasse.valorRepassado)})?`)) return;
+
+    try {
+      await excluirRepasse(repasse.id);
+      carregarRepassesImovel();
+    } catch (erro) {
+      console.error("Erro ao excluir repasse:", erro);
+      alert(mensagemDeErro(erro, "Erro ao excluir o repasse."));
+    }
+  };
+
+  const excluirRegistroDeRepasseImovelDefinitivamente = async (repasse) => {
+    if (!window.confirm(`ATENÇÃO: excluir DEFINITIVAMENTE o repasse de ${formatarData(repasse.competencia)} (${formatarMoeda(repasse.valorRepassado)})? Essa ação não pode ser desfeita.`)) return;
+
+    try {
+      await excluirRepasseDefinitivo(repasse.id);
+      carregarRepassesImovel();
+    } catch (erro) {
+      console.error("Erro ao excluir repasse definitivamente:", erro);
+      alert(mensagemDeErro(erro, "Erro ao excluir o repasse definitivamente."));
+    }
+  };
+
+  const handleBaixarComprovanteRepasseImovel = async (repasse) => {
+    try {
+      const { blob, nomeArquivo } = await baixarComprovanteRepasse(repasse.id);
+      baixarBlob(blob, nomeArquivo);
+    } catch (erro) {
+      console.error("Erro ao baixar o comprovante do repasse:", erro);
+      alert(mensagemDeErro(erro, "Erro ao baixar o comprovante do repasse."));
     }
   };
 
@@ -225,6 +293,21 @@ export default function DetalhesImovel() {
     }
   };
 
+  const handleReativar = async () => {
+    if (!window.confirm("Reativar este imóvel? Ele voltará a aparecer no catálogo como Disponível.")) return;
+
+    try {
+      const token = localStorage.getItem("@gesimo:token");
+      const resposta = await api.patch(`/imoveis/${id}/reativar`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setImovel((prev) => ({ ...prev, ...(resposta.data.data || resposta.data) }));
+    } catch (erro) {
+      console.error("Erro ao reativar imóvel:", erro);
+      alert(mensagemDeErro(erro, "Erro ao reativar o imóvel."));
+    }
+  };
+
   const formatarPalavra = (palavra) => {
     if (!palavra) return "";
     return palavra.charAt(0).toUpperCase() + palavra.slice(1).toLowerCase();
@@ -266,6 +349,9 @@ export default function DetalhesImovel() {
   const proprietarios = imovel.propriedadeimovel || [];
   const totalPosse = somaPosse(proprietarios);
   const contratoAtivo = contratos.find((c) => c.status === "ATIVO");
+  // O complemento vem embutido dentro de "rua" (ver utils/posse.js) — separa pra montar "Rua,
+  // Número - Complemento" na ordem certa, em vez de "Rua - Complemento, Número".
+  const { rua: ruaImovel, complemento: complementoImovel } = separarRuaEComplemento(imovel.endereco?.rua);
 
   const filtrosDespesasAtivos = Object.values(filtroDespesas).some((valor) => valor !== "");
   const despesasFiltradas = despesasImovel.filter((despesa) => {
@@ -303,12 +389,16 @@ export default function DetalhesImovel() {
         ? nomeLocador(proprietarios[0].idLocador)
         : `${nomeLocador(proprietarios[0].idLocador)} +${proprietarios.length - 1}`;
 
-  // Locador do contrato precisa poder ser escolhido entre os proprietários (com nome resolvido)
+  // Locador do contrato precisa poder ser escolhido entre os proprietários (com nome resolvido) —
+  // mesma lista reaproveitada pelo seletor de locador do registro de repasse nesta tela.
   const proprietariosParaContrato = proprietarios.map((p) => ({
     id: p.idLocador,
     nome: nomeLocador(p.idLocador),
     percentual: p.percentualParticipacao,
   }));
+
+  // Imóvel fixo pro ModalRegistrarRepasse quando criado a partir desta aba — só o locador é escolhido.
+  const imovelFixoParaRepasse = { id: imovel.id, endereco: enderecoDoImovel(imovel) };
 
   // Sempre parte da posse atual e deixa uma linha vazia pronta para o novo locador
   const proprietariosIniciaisModal = [
@@ -357,8 +447,9 @@ export default function DetalhesImovel() {
                 <div className="flex items-center gap-2 text-gray-500 mt-2">
                   <MapPin size={16} />
                   <span>
-                    {imovel.endereco?.rua || "Endereço não informado"},{" "}
+                    {ruaImovel || "Endereço não informado"},{" "}
                     {imovel.endereco?.numero || "S/N"}
+                    {complementoImovel ? ` - ${complementoImovel}` : ""}
                   </span>
                 </div>
               </div>
@@ -376,8 +467,14 @@ export default function DetalhesImovel() {
                 >
                   Editar
                 </Button>
-                <Button variant="primary" icon={Trash2} onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white border-none">Apagar</Button>
-                {localStorage.getItem("@gesimo:role") === "ADMIN" && (
+                {imovel.status === "INATIVO" ? (
+                  isAdmin() && (
+                    <Button variant="primary" icon={RotateCcw} onClick={handleReativar} className="bg-emerald-600 hover:bg-emerald-700 text-white border-none">Reativar</Button>
+                  )
+                ) : (
+                  <Button variant="primary" icon={Trash2} onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white border-none">Apagar</Button>
+                )}
+                {isAdmin() && (
                   <Button variant="primary" icon={Trash2} onClick={handleHardDelete} className="bg-red-900 hover:bg-red-950 text-white border-none">Remoção Definitiva</Button>
                 )}
               </div>
@@ -826,6 +923,13 @@ export default function DetalhesImovel() {
                                 </td>
                                 <td className="px-4 py-4 text-right">
                                   <div className="flex items-center justify-end gap-3">
+                                    <button
+                                      onClick={() => setDespesaEditandoCompetencia(despesa)}
+                                      className="flex items-center gap-1 text-gray-500 hover:text-gray-800 font-medium text-xs"
+                                      title="Corrigir o mês de referência desta despesa"
+                                    >
+                                      <Edit size={13} /> Mês
+                                    </button>
                                     {quitada && (
                                       <button
                                         onClick={() => handleBaixarComprovante(despesa)}
@@ -862,28 +966,153 @@ export default function DetalhesImovel() {
                   </div>
                 </div>
               )}
+            </div>
+          )}
 
-              {/* Upload compartilhado lateral */}
-              <div className="w-72 shrink-0">
-                <label className="border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50 hover:bg-gray-100 transition-colors p-8 flex flex-col items-center justify-center text-center cursor-pointer h-full min-h-[300px] w-full block">
-                  <div className="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-4 text-brand-600 mx-auto">
-                    <UploadCloud size={24} />
-                  </div>
-                  <p className="text-sm font-medium text-gray-700 mb-1">
-                    Arraste arquivos aqui ou{" "}
-                    <span className="text-brand-600">clique para enviar</span>
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    PDF, JPG, PNG (máx. 10MB)
-                  </p>
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept=".pdf,image/*"
-                    multiple
-                  />
-                </label>
+          {/* === ABA REPASSES === */}
+          {abaAtiva === "repasses" && (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+                <h2 className="text-lg font-semibold text-gray-900">Repasses</h2>
+                <Button variant="primary" icon={Banknote} onClick={() => setModalRepasseAberto(true)}>
+                  Registrar repasse
+                </Button>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div>
+                  <label htmlFor="repasse-imovel-filtro-locador" className="block text-xs text-gray-600 mb-1">Locador</label>
+                  <select
+                    id="repasse-imovel-filtro-locador"
+                    value={filtroRepasseLocador}
+                    onChange={(e) => setFiltroRepasseLocador(e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none"
+                  >
+                    <option value="">Todos os locadores</option>
+                    {proprietariosParaContrato.map((p) => (
+                      <option key={p.id} value={String(p.id)}>{p.nome}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="repasse-imovel-filtro-de" className="block text-xs text-gray-600 mb-1">De</label>
+                  <input
+                    id="repasse-imovel-filtro-de"
+                    type="date"
+                    value={filtroRepasseDataInicio}
+                    onChange={(e) => setFiltroRepasseDataInicio(e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="repasse-imovel-filtro-ate" className="block text-xs text-gray-600 mb-1">Até</label>
+                  <input
+                    id="repasse-imovel-filtro-ate"
+                    type="date"
+                    value={filtroRepasseDataFim}
+                    onChange={(e) => setFiltroRepasseDataFim(e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              {carregandoRepassesImovel && <p className="text-gray-500">Carregando repasses...</p>}
+
+              {!carregandoRepassesImovel && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="text-xs text-gray-500 uppercase bg-gray-50/50 border-b border-gray-100">
+                      <tr>
+                        <th className="px-4 py-3 font-medium">Locador</th>
+                        <th className="px-4 py-3 font-medium">Mês de referência</th>
+                        <th className="px-4 py-3 font-medium">Bruto</th>
+                        <th className="px-4 py-3 font-medium">Comissão</th>
+                        <th className="px-4 py-3 font-medium">Repassado</th>
+                        <th className="px-4 py-3 font-medium">Data do repasse</th>
+                        <th className="px-4 py-3 font-medium">Forma</th>
+                        <th className="px-4 py-3 font-medium">Comprovante</th>
+                        <th className="px-4 py-3 font-medium text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {repassesImovel.length === 0 ? (
+                        <tr>
+                          <td colSpan={9} className="px-4 py-4 text-gray-500 italic">
+                            Nenhum repasse registrado{filtroRepasseLocador || filtroRepasseDataInicio || filtroRepasseDataFim ? " para este filtro." : " ainda."}
+                          </td>
+                        </tr>
+                      ) : (
+                        repassesImovel.map((repasse) => (
+                          <tr key={repasse.id} className="hover:bg-gray-50/50 transition-colors">
+                            <td className="px-4 py-4 text-gray-900">{nomeLocador(repasse.idLocador)}</td>
+                            <td className="px-4 py-4 text-gray-500">{formatarData(repasse.competencia)}</td>
+                            <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorAluguelBruto)}</td>
+                            <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorComissao)}</td>
+                            <td className="px-4 py-4 font-medium text-emerald-700">{formatarMoeda(repasse.valorRepassado)}</td>
+                            <td className="px-4 py-4 text-gray-500">{formatarData(repasse.dataRepasse)}</td>
+                            <td className="px-4 py-4 text-gray-500">{repasse.formaPagamento || "—"}</td>
+                            <td className="px-4 py-4">
+                              {repasse.temComprovante ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Com comprovante
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                  Sem comprovante
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-4 text-right">
+                              <div className="flex justify-end gap-1">
+                                {repasse.temComprovante && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleBaixarComprovanteRepasseImovel(repasse)}
+                                    title="Baixar comprovante"
+                                    aria-label={`Baixar comprovante do repasse de ${formatarData(repasse.competencia)}`}
+                                    className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
+                                  >
+                                    <Download size={16} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setRepasseEmEdicao(repasse)}
+                                  title="Editar"
+                                  aria-label={`Editar repasse de ${formatarData(repasse.competencia)}`}
+                                  className="p-2 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-full transition-colors"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => excluirRegistroDeRepasseImovel(repasse)}
+                                  title="Excluir"
+                                  aria-label={`Excluir repasse de ${formatarData(repasse.competencia)}`}
+                                  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                                {isAdmin() && (
+                                  <button
+                                    type="button"
+                                    onClick={() => excluirRegistroDeRepasseImovelDefinitivamente(repasse)}
+                                    title="Excluir definitivamente"
+                                    aria-label={`Excluir definitivamente o repasse de ${formatarData(repasse.competencia)}`}
+                                    className="p-2 text-red-400 hover:text-red-700 hover:bg-red-50 rounded-full transition-colors"
+                                  >
+                                    <ShieldAlert size={16} />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
@@ -973,6 +1202,23 @@ export default function DetalhesImovel() {
         </ModalContainer>
       )}
 
+      {despesaEditandoCompetencia && (
+        <ModalContainer
+          isOpen
+          onClose={() => setDespesaEditandoCompetencia(null)}
+          title="Corrigir mês de referência"
+        >
+          <ModalEditarCompetencia
+            despesa={despesaEditandoCompetencia}
+            onClose={() => setDespesaEditandoCompetencia(null)}
+            onSuccess={() => {
+              setDespesaEditandoCompetencia(null);
+              recarregarDespesas();
+            }}
+          />
+        </ModalContainer>
+      )}
+
       {despesaEmLiquidacao && (
         <ModalContainer
           isOpen
@@ -1029,6 +1275,36 @@ export default function DetalhesImovel() {
               setModalInformeAberto(false);
               setAbaAtiva("despesas");
               setFiltroDespesas({ ...FILTRO_DESPESAS_VAZIO, situacao: "SEM_COMPROVANTE" });
+            }}
+          />
+        </ModalContainer>
+      )}
+
+      {modalRepasseAberto && (
+        <ModalContainer isOpen onClose={() => setModalRepasseAberto(false)} title="Registrar repasse">
+          <ModalRegistrarRepasse
+            imovelFixo={imovelFixoParaRepasse}
+            locadores={proprietariosParaContrato}
+            onClose={() => setModalRepasseAberto(false)}
+            onSuccess={() => {
+              setModalRepasseAberto(false);
+              carregarRepassesImovel();
+            }}
+          />
+        </ModalContainer>
+      )}
+
+      {repasseEmEdicao && (
+        <ModalContainer isOpen onClose={() => setRepasseEmEdicao(null)} title="Editar repasse">
+          <ModalRegistrarRepasse
+            imovelFixo={imovelFixoParaRepasse}
+            locadorNomeFixo={nomeLocador(repasseEmEdicao.idLocador)}
+            repasseId={repasseEmEdicao.id}
+            valoresIniciais={repasseEmEdicao}
+            onClose={() => setRepasseEmEdicao(null)}
+            onSuccess={() => {
+              setRepasseEmEdicao(null);
+              carregarRepassesImovel();
             }}
           />
         </ModalContainer>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { api } from "../../services/api";
 import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
+import CampoValorMonetario from "../CampoValorMonetario";
 import { Search } from "lucide-react";
 import { enderecoDoImovel, mensagemDeErro, nomeDoLocador, nomeDoLocatario, formatarPercentual } from "../../utils/posse";
 import { formatarData, hojeIso } from "../../utils/formatacao";
@@ -668,14 +669,11 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
           <label className="block text-sm text-gray-700 mb-1">
             Valor do Aluguel (R$)
           </label>
-          <input
-            type="number"
-            step="0.01"
+          <CampoValorMonetario
             name="valorAluguel"
             value={formData.valorAluguel}
-            onChange={handleChange}
+            onChange={(valor) => setFormData((prev) => ({ ...prev, valorAluguel: valor }))}
             required
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
           />
         </div>
 

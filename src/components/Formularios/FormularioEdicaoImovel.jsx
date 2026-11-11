@@ -6,7 +6,8 @@ import SeletorProprietarios, {
   proprietariosSaoValidos,
 } from "./SeletorProprietarios";
 import ModalConfirmacaoPosse from "./ModalConfirmacaoPosse";
-import { mensagemDeErro } from "../../utils/posse";
+import CampoCep from "../CampoCep";
+import { mensagemDeErro, separarRuaEComplemento } from "../../utils/posse";
 
 // Mesmas opções usadas no cadastro (FormularioImovel.jsx) — mantenha as duas listas em sincronia.
 const OPCOES_CLASSIFICACAO = [
@@ -31,6 +32,10 @@ const OPCOES_STATUS = [
 ];
 
 export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
+  // Endereço, assim como cadastro (FormularioImovel.jsx): o complemento vem embutido dentro de
+  // "rua" (não existe coluna própria no banco), então separa pra editar os dois campos de verdade.
+  const { rua: ruaInicial, complemento: complementoInicial } = separarRuaEComplemento(imovel?.endereco?.rua);
+
   const [formData, setFormData] = useState({
     metragem: imovel?.metragem || '',
     inscricaoIPTU: imovel?.inscricaoIPTU || '',
@@ -38,7 +43,39 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
     classificacao: imovel?.classificacao || '',
     tipologia: imovel?.tipologia || '',
     status: imovel?.status || 'DISPONIVEL',
+    // Endereço — pedido do usuário: CEP/Rua/Número/Complemento/Bairro mudam com alguma frequência
+    // (reforma, troca de numeração, etc.), diferente de Cidade/Estado, mantidos só leitura abaixo.
+    cep: imovel?.endereco?.cep || '',
+    rua: ruaInicial,
+    numero: imovel?.endereco?.numero !== 'S/N' ? imovel?.endereco?.numero || '' : '',
+    complemento: complementoInicial,
+    bairro: imovel?.endereco?.bairro || '',
+    cidade: imovel?.endereco?.cidade || '',
+    estado: imovel?.endereco?.estado || '',
   });
+
+  const handleBuscarCep = async (cep) => {
+    const cepLimpo = cep.replace(/\D/g, '');
+    if (cepLimpo.length !== 8) return;
+
+    try {
+      const resposta = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
+      const dados = await resposta.json();
+      if (dados.erro) return;
+
+      // Só preenche o que a ViaCEP devolveu — nunca apaga o que o usuário já tinha digitado se
+      // algum campo vier vazio na resposta (ex. CEPs de área rural, sem logradouro definido).
+      setFormData((prev) => ({
+        ...prev,
+        rua: dados.logradouro || prev.rua,
+        bairro: dados.bairro || prev.bairro,
+        cidade: dados.localidade || prev.cidade,
+        estado: dados.uf || prev.estado,
+      }));
+    } catch (erro) {
+      console.error('Erro ao buscar CEP:', erro);
+    }
+  };
 
   const [proprietarios, setProprietarios] = useState(
     Array.isArray(imovel?.propriedadeimovel)
@@ -62,6 +99,10 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
     try {
       const token = localStorage.getItem("@gesimo:token");
 
+      // Mesmo truque do cadastro (FormularioImovel.jsx/montarPayload): sem coluna própria pro
+      // complemento, ele vai embutido dentro da própria "rua".
+      const ruaFormatada = formData.complemento ? `${formData.rua} - ${formData.complemento}` : formData.rua;
+
       // O Payload exato como o Swagger exige (tudo como String)
       const payload = {
         metragem: formData.metragem ? String(formData.metragem) : null,
@@ -70,6 +111,14 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
         classificacao: formData.classificacao,
         tipologia: formData.tipologia,
         status: formData.status,
+        endereco: {
+          rua: ruaFormatada,
+          numero: formData.numero || "S/N",
+          bairro: formData.bairro,
+          cidade: formData.cidade,
+          estado: formData.estado,
+          cep: formData.cep,
+        },
         proprietarios: proprietarios.map((p) => ({
           idLocador: Number(p.idLocador),
           percentualParticipacao: Number(String(p.percentualParticipacao).replace(",", ".")),
@@ -162,6 +211,91 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
+        </div>
+      </div>
+
+      {/* Endereço — CEP/Rua/Número/Complemento/Bairro mudam com alguma frequência (reforma, troca
+          de numeração etc.); Cidade/Estado ficam só leitura (mudam raríssimo, e mudar o CEP já
+          atualiza os dois automaticamente via ViaCEP). */}
+      <div>
+        <h3 className="text-sm font-bold text-gray-900 mb-3 border-b pb-2">Endereço</h3>
+        <div className="grid grid-cols-12 gap-4">
+          <div className="col-span-3">
+            <label className="block text-sm text-gray-700 mb-1">CEP</label>
+            <CampoCep
+              name="cep"
+              value={formData.cep}
+              onChange={(valor) => setFormData((prev) => ({ ...prev, cep: valor }))}
+              onBlur={(e) => handleBuscarCep(e.target.value)}
+              required
+              placeholder="00000-000"
+              className="w-full"
+            />
+          </div>
+          <div className="col-span-9">
+            <label className="block text-sm text-gray-700 mb-1">Rua / Logradouro</label>
+            <input
+              type="text"
+              name="rua"
+              value={formData.rua}
+              onChange={handleChange}
+              required
+              className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
+            />
+          </div>
+          <div className="col-span-3">
+            <label className="block text-sm text-gray-700 mb-1">Número</label>
+            <input
+              type="text"
+              name="numero"
+              value={formData.numero}
+              onChange={handleChange}
+              placeholder="S/N"
+              className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
+            />
+          </div>
+          <div className="col-span-4">
+            <label className="block text-sm text-gray-700 mb-1">Complemento</label>
+            <input
+              type="text"
+              name="complemento"
+              value={formData.complemento}
+              onChange={handleChange}
+              placeholder="Apto 101, Bloco B"
+              className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
+            />
+          </div>
+          <div className="col-span-5">
+            <label className="block text-sm text-gray-700 mb-1">Bairro</label>
+            <input
+              type="text"
+              name="bairro"
+              value={formData.bairro}
+              onChange={handleChange}
+              required
+              className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"
+            />
+          </div>
+          <div className="col-span-3">
+            <label className="block text-sm text-gray-700 mb-1">Cidade</label>
+            <input
+              type="text"
+              value={formData.cidade}
+              disabled
+              title="Mudar o CEP atualiza a cidade automaticamente."
+              className="w-full p-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed"
+            />
+          </div>
+          <div className="col-span-3">
+            <label className="block text-sm text-gray-700 mb-1">Estado (UF)</label>
+            <input
+              type="text"
+              value={formData.estado}
+              disabled
+              title="Mudar o CEP atualiza o estado automaticamente."
+              className="w-full p-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed"
+            />
+          </div>
         </div>
       </div>
 

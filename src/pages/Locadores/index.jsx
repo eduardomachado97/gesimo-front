@@ -1,7 +1,7 @@
 // src/pages/Locadores/index.jsx
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Eye, Edit, Trash2, AlertTriangle } from "lucide-react";
+import { Plus, Eye, Edit, Trash2, AlertTriangle, RotateCcw, History, Users } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
@@ -15,6 +15,7 @@ import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { correspondeABusca } from "../../utils/busca";
 import { mensagemDeErro } from "../../utils/erros";
+import { isAdmin } from "../../utils/auth";
 
 export default function Locadores() {
   const [menuAberto, setMenuAberto] = useState(() => {
@@ -32,6 +33,7 @@ export default function Locadores() {
   // 1. Estado para controlar o modal
   const [modalAberto, setModalAberto] = useState(false);
   const [erroExclusao, setErroExclusao] = useState(null);
+  const [mostrarInativados, setMostrarInativados] = useState(false);
 
   const handleDelete = async (id) => {
     if (window.confirm("Deseja realmente apagar este locador?")) {
@@ -68,6 +70,22 @@ export default function Locadores() {
     }
   };
 
+  const handleReativar = async (id) => {
+    if (!window.confirm("Reativar este locador?")) return;
+
+    setErroExclusao(null);
+    try {
+      const token = localStorage.getItem("@gesimo:token");
+      await api.patch(`/locadores/${id}/reativar`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      carregarLocadores();
+    } catch (erro) {
+      console.error("Erro ao reativar locador:", erro);
+      setErroExclusao(mensagemDeErro(erro, "Erro ao reativar o locador."));
+    }
+  };
+
   const colunasDaTabela = [
     { key: "nomeExibicao", label: "Nome" },
     { key: "documentoExibicao", label: "CPF/CNPJ" },
@@ -80,17 +98,17 @@ export default function Locadores() {
   const carregarLocadores = useCallback(async () => {
     // Pegamos o token do localStorage
     const token = localStorage.getItem("@gesimo:token");
-    
+    const filtroStatus = mostrarInativados ? "&status=INATIVO" : "";
+
     try {
       // INJETAMOS O TOKEN AQUI NO CABEÇALHO DA REQUISIÇÃO
-      const resposta = await api.get(`/locadores?page=${paginaAtual}&limit=10`, {
+      const resposta = await api.get(`/locadores?page=${paginaAtual}&limit=10${filtroStatus}`, {
         headers: {
           Authorization: `Bearer ${token}`
         }
       });
 
       const rawData = resposta.data.data || resposta.data;
-      const isAdmin = localStorage.getItem("@gesimo:role") === "ADMIN";
 
       const locadoresComAcoes = rawData.map(locador => ({
         ...locador,
@@ -101,8 +119,10 @@ export default function Locadores() {
             opcoes={[
               { label: "Visualizar", icon: Eye, atalho: true, onClick: () => navigate(`/locadores/${locador.id}`) },
               { label: "Editar", icon: Edit, onClick: () => navigate(`/locadores/${locador.id}?edit=true`) },
-              { label: "Apagar", icon: Trash2, danger: true, onClick: () => handleDelete(locador.id) },
-              ...(isAdmin ? [{ label: "Remoção Definitiva", icon: AlertTriangle, danger: true, onClick: () => handleHardDelete(locador.id) }] : [])
+              ...(locador.status === "INATIVO"
+                ? (isAdmin() ? [{ label: "Reativar", icon: RotateCcw, onClick: () => handleReativar(locador.id) }] : [])
+                : [{ label: "Apagar", icon: Trash2, danger: true, onClick: () => handleDelete(locador.id) }]),
+              ...(isAdmin() ? [{ label: "Remoção Definitiva", icon: AlertTriangle, danger: true, onClick: () => handleHardDelete(locador.id) }] : [])
             ]}
           />
         )
@@ -113,7 +133,7 @@ export default function Locadores() {
     } catch (erro) {
       console.error("Erro ao carregar locadores:", erro);
     }
-  }, [paginaAtual]);
+  }, [paginaAtual, mostrarInativados]);
 
   useEffect(() => {
     setNome(localStorage.getItem("@gesimo:nome") || "Usuário");
@@ -156,9 +176,24 @@ export default function Locadores() {
 
         <main className="p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col">
           <Breadcrumbs itens={[ITEM_DASHBOARD, { label: "Locadores" }]} />
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 mb-1 tracking-tight">Locadores</h1>
-            <p className="text-gray-500 text-sm">Gerencie os locadores cadastrados.</p>
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-8">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-1 tracking-tight">Locadores</h1>
+              <p className="text-gray-500 text-sm">
+                {mostrarInativados
+                  ? "Locadores inativados (exclusão lógica) — reative para voltarem ao catálogo."
+                  : "Gerencie os locadores cadastrados."}
+              </p>
+            </div>
+            {isAdmin() && (
+              <Button
+                variant={mostrarInativados ? "primary" : "outline"}
+                icon={mostrarInativados ? Users : History}
+                onClick={() => { setMostrarInativados((atual) => !atual); setPaginaAtual(1); }}
+              >
+                {mostrarInativados ? "Ver locadores ativos" : "Ver inativados"}
+              </Button>
+            )}
           </div>
 
           {erroExclusao && (
@@ -181,7 +216,9 @@ export default function Locadores() {
             mensagemVazia={
               termoBusca.trim()
                 ? `Nenhum locador encontrado para "${termoBusca.trim()}".`
-                : "Nenhum registro encontrado."
+                : mostrarInativados
+                  ? "Nenhum locador inativado."
+                  : "Nenhum registro encontrado."
             }
           />
 

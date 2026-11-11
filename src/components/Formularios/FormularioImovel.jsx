@@ -6,7 +6,8 @@ import SeletorProprietarios, {
   proprietariosSaoValidos,
 } from "./SeletorProprietarios";
 import ModalConfirmacaoPosse from "./ModalConfirmacaoPosse";
-import { mensagemDeErro } from "../../utils/posse";
+import CampoCep from "../CampoCep";
+import { mensagemDeErro, separarRuaEComplemento } from "../../utils/posse";
 
 // Reutilizamos o InputGroup com a mesma estética limpa
 const InputGroup = ({
@@ -92,13 +93,7 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
 
   React.useEffect(() => {
     if (initialData) {
-      let rua = initialData.endereco?.rua || "";
-      let complemento = "";
-      if (rua.includes(" - ")) {
-        const parts = rua.split(" - ");
-        complemento = parts.pop();
-        rua = parts.join(" - ");
-      }
+      const { rua, complemento } = separarRuaEComplemento(initialData.endereco?.rua);
       setFormData({
         inscricaoIPTU: initialData.inscricaoIPTU || "",
         inscricaoBombeiro: initialData.inscricaoBombeiro || "",
@@ -339,12 +334,14 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
           Endereço
         </h3>
         <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-3">
-            <InputGroup
-              label="CEP"
+          <div className="col-span-3 flex flex-col">
+            <label className="text-sm font-medium text-gray-700 mb-1">
+              CEP <span className="text-red-500">*</span>
+            </label>
+            <CampoCep
               name="cep"
               value={formData.cep}
-              onChange={handleChange}
+              onChange={(valor) => setFormData((prev) => ({ ...prev, cep: valor }))}
               onBlur={(e) => buscarCep(e.target.value)}
               required
               placeholder="00000-000"
