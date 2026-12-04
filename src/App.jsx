@@ -3,6 +3,8 @@ import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
 import { renovarSessao } from './services/api';
 import ProtectedRoute from './components/ProtectedRoute';
 import BarraDeTitulo from './components/BarraDeTitulo';
+import ModalNovidades from './components/ModalNovidades';
+import { aoPedirAtualizacao } from './utils/atualizarPagina';
 
 // Login é carregado de forma eager: é a tela que todo mundo vê primeiro, então não faz sentido
 // atrasá-la com o overhead de um chunk extra. Todo o resto só é necessário depois do login, então
@@ -17,6 +19,7 @@ const Locatarios = lazy(() => import('./pages/Locatarios'));
 const DetalhesLocatario = lazy(() => import('./pages/Locatarios/detalhes'));
 const Imoveis = lazy(() => import('./pages/Imoveis'));
 const DetalhesImovel = lazy(() => import('./pages/Imoveis/detalhes'));
+const DetalhesGrupo = lazy(() => import('./pages/Imoveis/grupo'));
 const DetalhesLocador = lazy(() => import('./pages/Locadores/detalhes'));
 const Agendamentos = lazy(() => import('./pages/Agendamentos'));
 const Irrf = lazy(() => import('./pages/Irrf'));
@@ -43,6 +46,11 @@ export default function App() {
       .finally(() => setVerificandoSessao(false));
   }, []);
 
+  // Trocar essa chave remonta a rota atual e refaz as buscas de dados, sem recarregar o documento.
+  const [versaoDaPagina, setVersaoDaPagina] = useState(0);
+
+  useEffect(() => aoPedirAtualizacao(() => setVersaoDaPagina((atual) => atual + 1)), []);
+
   // BrowserRouter usa a History API (caminho "limpo", ex. /dashboard) — funciona bem servido por
   // http:// (nuvem/Docker), mas quebra dentro do executável Electron: ali a página é carregada via
   // file://, cujo "pathname" é o caminho inteiro do arquivo no disco, não "/" — nenhuma rota bate,
@@ -67,9 +75,11 @@ export default function App() {
           </div>
         ) : (
           <Router>
+            <ModalNovidades />
             {/* Suspense cobre só as rotas que são lazy — Login (acima) nunca passa por aqui, então
                 a tela inicial não mostra esse fallback nem por um instante. */}
             <Suspense
+              key={versaoDaPagina}
               fallback={
                 <div className="flex h-full w-full items-center justify-center bg-white text-sm text-gray-400">
                   Carregando...
@@ -96,6 +106,7 @@ export default function App() {
 
               {/* <!-- Rota /imoveis renderiza o Imóveis --> */}
               <Route path="/imoveis" element={<ProtectedRoute><Imoveis /></ProtectedRoute>} />
+              <Route path="/imoveis/grupos/:id" element={<ProtectedRoute><DetalhesGrupo /></ProtectedRoute>} />
               <Route path="/imoveis/:id" element={<ProtectedRoute><DetalhesImovel/></ProtectedRoute>} />
 
               {/* <!-- Rota /agendamentos renderiza o Agendamento --> */}

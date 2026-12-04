@@ -7,6 +7,10 @@ const corpo = (resposta) => resposta.data?.data ?? resposta.data;
 // formulário de despesas do imóvel.
 export const criarDespesa = async (payload) => corpo(await api.post("/imoveis/despesas", payload));
 
+// Lança uma despesa comum a vários imóveis de um grupo: uma despesa por imóvel, todas com o MESMO valor, cada
+// uma no contrato ativo que cobre o imóvel. "idsImoveis" omitido = todos os imóveis do grupo.
+export const criarDespesaDoGrupo = async (payload) => corpo(await api.post("/imoveis/despesas/grupo", payload));
+
 // Lança um conjunto de parcelas já definidas (ex.: IPTU em 10x). Cada parcela volta como uma
 // despesa EM_ABERTO independente, com seu próprio vencimento — pronta para a aba "Despesas" do
 // imóvel e para a Memória de Cálculo do mês em que vencer.
@@ -16,11 +20,10 @@ export const criarDespesaParcelada = async (payload) => corpo(await api.post("/i
 // — o caixa já foi movimentado — então isso só deve ser oferecido ao usuário para despesas EM_ABERTO.
 export const excluirDespesa = async (id) => corpo(await api.delete(`/imoveis/despesas/${id}`));
 
-// Correção pontual do mês de referência — não é um "editar despesa" completo, e por isso nunca
-// bloqueia pelo status (o caso mais comum é corrigir uma despesa já PAGA, lançada antes deste campo
-// existir ou com o mês errado por engano).
-export const atualizarCompetenciaDespesa = async (id, competenciaIso) =>
-  corpo(await api.patch(`/imoveis/despesas/${id}/competencia`, { competencia: competenciaIso }));
+// Corrige os dados de uma despesa já lançada (descrição, tipo, valor, vencimento, competência): só o que
+// for enviado muda. Numa despesa PAGA o backend recusa (400) valor, tipo e vencimento.
+export const atualizarDespesa = async (id, alteracoes) =>
+  corpo(await api.patch(`/imoveis/despesas/${id}`, alteracoes));
 
 // Baixa o comprovante de pagamento anexado na baixa financeira. O backend detecta o tipo real do
 // arquivo (PDF ou imagem) pelos bytes e já devolve o Content-Disposition com a extensão certa.

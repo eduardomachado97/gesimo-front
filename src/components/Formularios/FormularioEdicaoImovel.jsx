@@ -7,7 +7,8 @@ import SeletorProprietarios, {
 } from "./SeletorProprietarios";
 import ModalConfirmacaoPosse from "./ModalConfirmacaoPosse";
 import CampoCep from "../CampoCep";
-import { mensagemDeErro, separarRuaEComplemento } from "../../utils/posse";
+import CampoListaInscricoes from "./CampoListaInscricoes";
+import { mensagemDeErro, ruaEComplementoDoEndereco } from "../../utils/posse";
 
 // Mesmas opções usadas no cadastro (FormularioImovel.jsx) — mantenha as duas listas em sincronia.
 const OPCOES_CLASSIFICACAO = [
@@ -34,12 +35,10 @@ const OPCOES_STATUS = [
 export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
   // Endereço, assim como cadastro (FormularioImovel.jsx): o complemento vem embutido dentro de
   // "rua" (não existe coluna própria no banco), então separa pra editar os dois campos de verdade.
-  const { rua: ruaInicial, complemento: complementoInicial } = separarRuaEComplemento(imovel?.endereco?.rua);
+  const { rua: ruaInicial, complemento: complementoInicial } = ruaEComplementoDoEndereco(imovel?.endereco);
 
   const [formData, setFormData] = useState({
     metragem: imovel?.metragem || '',
-    inscricaoIPTU: imovel?.inscricaoIPTU || '',
-    inscricaoBombeiro: imovel?.inscricaoBombeiro || '',
     classificacao: imovel?.classificacao || '',
     tipologia: imovel?.tipologia || '',
     status: imovel?.status || 'DISPONIVEL',
@@ -86,6 +85,12 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
         }))
       : [],
   );
+  const [inscricoesIPTU, setInscricoesIPTU] = useState(
+    Array.isArray(imovel?.inscricoesIPTU) ? imovel.inscricoesIPTU : [],
+  );
+  const [inscricoesBombeiro, setInscricoesBombeiro] = useState(
+    Array.isArray(imovel?.inscricoesBombeiro) ? imovel.inscricoesBombeiro : [],
+  );
   const [modalPosseAberto, setModalPosseAberto] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -99,21 +104,21 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
     try {
       const token = localStorage.getItem("@gesimo:token");
 
-      // Mesmo truque do cadastro (FormularioImovel.jsx/montarPayload): sem coluna própria pro
-      // complemento, ele vai embutido dentro da própria "rua".
-      const ruaFormatada = formData.complemento ? `${formData.rua} - ${formData.complemento}` : formData.rua;
 
       // O Payload exato como o Swagger exige (tudo como String)
       const payload = {
         metragem: formData.metragem ? String(formData.metragem) : null,
-        inscricaoIPTU: formData.inscricaoIPTU ? String(formData.inscricaoIPTU) : null,
-        inscricaoBombeiro: formData.inscricaoBombeiro ? String(formData.inscricaoBombeiro) : null,
+        // Lista completa a cada salvamento (não um diff) — é o que permite excluir uma inscrição
+        // também: o que não voltar aqui, o backend apaga.
+        inscricoesIPTU: inscricoesIPTU.map((v) => v.trim()).filter(Boolean),
+        inscricoesBombeiro: inscricoesBombeiro.map((v) => v.trim()).filter(Boolean),
         classificacao: formData.classificacao,
         tipologia: formData.tipologia,
         status: formData.status,
         endereco: {
-          rua: ruaFormatada,
+          rua: formData.rua,
           numero: formData.numero || "S/N",
+          complemento: formData.complemento.trim() || null,
           bairro: formData.bairro,
           cidade: formData.cidade,
           estado: formData.estado,
@@ -312,28 +317,23 @@ export default function FormularioEdicaoImovel({ imovel, onClose, onSuccess }) {
             className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" 
           />
         </div>
-        <div>
-          <label className="block text-sm text-gray-700 mb-1">Inscrição IPTU</label>
-          <input 
-            type="text" 
-            name="inscricaoIPTU" 
-            value={formData.inscricaoIPTU} 
-            onChange={handleChange} 
-            placeholder="Ex: IPTU-999888"
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" 
-          />
-        </div>
-        <div>
-          <label className="block text-sm text-gray-700 mb-1">Inscrição Bombeiros</label>
-          <input 
-            type="text" 
-            name="inscricaoBombeiro" 
-            value={formData.inscricaoBombeiro} 
-            onChange={handleChange} 
-            placeholder="Ex: BOMB-123"
-            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" 
-          />
-        </div>
+      </div>
+
+      {/* Listas: alguns imóveis têm mais de uma inscrição (lote desmembrado que a prefeitura
+          ainda não unificou). */}
+      <div className="grid grid-cols-2 gap-4">
+        <CampoListaInscricoes
+          label="Inscrições de IPTU"
+          placeholder="Ex: IPTU-999888"
+          valores={inscricoesIPTU}
+          onChange={setInscricoesIPTU}
+        />
+        <CampoListaInscricoes
+          label="Inscrições de Bombeiros"
+          placeholder="Ex: BOMB-123"
+          valores={inscricoesBombeiro}
+          onChange={setInscricoesBombeiro}
+        />
       </div>
 
       <div className="pt-2">

@@ -1,11 +1,33 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { LayoutDashboard, Users, LogOut, Menu, Home, Calendar, Percent, Settings, Landmark, FileSpreadsheet, DownloadCloud, UserCog, Banknote } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { isAdmin } from "../../utils/auth";
 import { encerrarSessao } from "../../services/api";
 import logo from "../../assets/logo-estilo-imoveis-transparente.png";
 
-export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
+// Abaixo disto (a classe "xl" do Tailwind) a janela é pequena demais para sobrar espaço às tabelas
+// com a sidebar de 256px aberta: ela vira só ícones, sem depender da preferência salva do usuário.
+const LARGURA_MINIMA_PARA_MENU_ABERTO_PX = 1280;
+
+function useJanelaEstreita() {
+  const consulta = `(max-width: ${LARGURA_MINIMA_PARA_MENU_ABERTO_PX - 1}px)`;
+  const [estreita, setEstreita] = useState(() => window.matchMedia(consulta).matches);
+
+  useEffect(() => {
+    const lista = window.matchMedia(consulta);
+    const aoMudar = (evento) => setEstreita(evento.matches);
+    lista.addEventListener("change", aoMudar);
+    return () => lista.removeEventListener("change", aoMudar);
+  }, [consulta]);
+
+  return estreita;
+}
+
+export default function Sidebar({ menuAberto: menuAbertoPreferido, setMenuAberto, nome }) {
+  // Em janela estreita o menu fica sempre recolhido (a preferência do usuário volta a valer ao alargar).
+  const janelaEstreita = useJanelaEstreita();
+  const menuAberto = menuAbertoPreferido && !janelaEstreita;
+
   const location = useLocation();
   const rotaAtual = location.pathname;
 
@@ -53,7 +75,9 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
             <img src={logo} alt="Estilo Imóveis" className="h-11 w-auto" />
           )}
           <button
-            onClick={() => setMenuAberto(!menuAberto)}
+            onClick={() => setMenuAberto(!menuAbertoPreferido)}
+            disabled={janelaEstreita}
+            title={janelaEstreita ? "Menu recolhido: a janela está estreita" : undefined}
             className="p-2 hover:bg-brand-accent-800 rounded-md transition-colors"
           >
             <Menu size={24} color="white" />
@@ -70,6 +94,7 @@ export default function Sidebar({ menuAberto, setMenuAberto, nome }) {
               <Link
                 key={index}
                 to={link.path}
+                title={link.label}
                 className={`flex items-center gap-3 p-3 rounded-md transition-colors ${isActive ? "bg-brand-600 text-white font-medium" : "hover:bg-brand-accent-800 text-brand-accent-100"}`}
               >
                 <Icon size={20} />

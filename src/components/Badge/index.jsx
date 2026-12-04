@@ -41,7 +41,9 @@ export default function Badge({ variant = "default", children }) {
   const colorClass = styles[variant] || styles.default;
 
   return (
-    <span className={`px-3 py-1 rounded-full text-xs font-medium border ${colorClass}`}>
+    // whitespace-nowrap + inline-block: a etiqueta nunca parte o texto em duas linhas (nem no meio da
+    // palavra, "Disponíve|l"), mesmo dentro de uma célula de tabela estreita que quebra o texto.
+    <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-xs font-medium border ${colorClass}`}>
       {children}
     </span>
   );

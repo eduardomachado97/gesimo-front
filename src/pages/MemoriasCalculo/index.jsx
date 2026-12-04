@@ -9,6 +9,7 @@ import { listarTodasMemoriasCalculo, baixarMemoriaCalculoExcel } from "../../ser
 import { baixarBlob } from "../../utils/download";
 import { formatarMoeda } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
+import { enderecoDoImovel } from "../../utils/posse";
 import { mesAtual, competenciaParaData } from "../../utils/memoriaCalculo";
 
 const NOMES_MESES = [
@@ -103,7 +104,7 @@ export default function MemoriasCalculo() {
               <option value="">Todos os imóveis</option>
               {imoveis.map((imovel) => (
                 <option key={imovel.id} value={imovel.id}>
-                  {imovel.endereco ? `${imovel.endereco.rua}, ${imovel.endereco.numero ?? "S/N"}` : `Imóvel #${imovel.id}`}
+                  {enderecoDoImovel(imovel)}
                 </option>
               ))}
             </select>

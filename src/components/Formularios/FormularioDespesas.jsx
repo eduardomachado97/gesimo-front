@@ -7,6 +7,8 @@ import { formatarData, formatarMoeda, numeroParaCampo, paraNumero, hojeIso } fro
 import CampoDecimal from "../CampoDecimal";
 import Button from "../Button";
 import { mensagemDeErro } from "../../utils/erros";
+import SeletorProprietario from "../SeletorProprietario";
+import { campoDeProprietario } from "../../utils/proprietarioDaDespesa";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none";
 
@@ -60,6 +62,10 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
     competencia: "",
   });
 
+  // Contrato que cobre mais de um imóvel: a despesa precisa dizer de qual loja é
+  const contratoSelecionado = contratos.find((contrato) => String(contrato.id) === String(formData.idContratoLocacao));
+  const contratoCompartilhado = (contratoSelecionado?.imoveisAdicionais ?? []).length > 0;
+
   // Enquanto o usuário não editar "Mês de referência" na mão, ele segue a Data de Vencimento e o
   // Tipo automaticamente (ver competenciaPadrao acima) — mesmo padrão de "origem rastreada, recalcula
   // durante a própria renderização" já usado logo abaixo para as parcelas sugeridas.
@@ -79,6 +85,8 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
   // só regenerar quando algum desses três realmente mudar — nunca a cada edição de uma parcela.
   const [origemDasParcelas, setOrigemDasParcelas] = useState(null);
 
+  // Imóvel com vários donos: de qual deles a despesa é abatida (vazio = todos, pela posse)
+  const [idLocadorDestino, setIdLocadorDestino] = useState("");
   const [arquivoSelecionado, setArquivoSelecionado] = useState(null);
   const [dataPagamento, setDataPagamento] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -174,6 +182,7 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
       idContratoLocacao: Number(formData.idContratoLocacao),
       descricao: formData.descricao,
       tipo: formData.tipo,
+      ...campoDeProprietario(formData.tipo, idLocadorDestino),
       parcelas: parcelas.map((p) => ({
         valor: paraNumero(p.valor),
         dataVencimento: p.dataVencimento,
@@ -189,9 +198,12 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
       "/imoveis/despesas",
       {
         idContratoLocacao: Number(formData.idContratoLocacao),
+        // Num contrato que cobre vários imóveis, a despesa diz de qual loja é (esta, a da página aberta)
+        ...(contratoCompartilhado && { idImovel: Number(imovelId) }),
         descricao: formData.descricao,
         valor: Number(formData.valor),
         tipo: formData.tipo,
+        ...campoDeProprietario(formData.tipo, idLocadorDestino),
         dataVencimento: formData.dataVencimento,
         competencia: formData.competencia ? `${formData.competencia}-01` : undefined,
       },
@@ -284,8 +296,12 @@ export default function FormularioDespesa({ imovelId, contratos = [], onClose, o
             <option value="SEGURO_INCENDIO">Seguro Incêndio</option>
             <option value="MANUTENCAO">Manutenção</option>
             <option value="OUTRA">Outra</option>
+            <option value="ACRESCIMO">Acréscimo (ex.: Fundo de Reserva)</option>
+            <option value="DESCONTO">Desconto</option>
           </select>
         </div>
+
+        <SeletorProprietario tipo={formData.tipo} idLocadorDestino={idLocadorDestino} idImovel={imovelId} onChange={setIdLocadorDestino} />
 
         <div>
           <label className="block text-sm text-gray-700 mb-1">

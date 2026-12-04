@@ -147,10 +147,10 @@ export default function DetalhesLocatario() {
     <div className="flex h-full bg-cream overflow-hidden font-sans">
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nomeUsuario} />
       
-      <div className="flex-1 flex flex-col overflow-y-auto">
+      <div className="min-w-0 flex-1 flex flex-col overflow-y-auto">
         <Header nome={nomeUsuario} />
 
-        <main className="p-8 max-w-7xl mx-auto w-full flex-1">
+        <main className="p-4 sm:p-6 xl:p-8 max-w-7xl mx-auto w-full flex-1">
           <Breadcrumbs
             itens={[ITEM_DASHBOARD, { label: "Locatários", path: "/locatarios" }, { label: nomeExibicao }]}
           />

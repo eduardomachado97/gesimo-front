@@ -12,9 +12,54 @@ import { api } from '../../services/api';
 import { parseJwt } from '../../utils/auth';
 import { useNavigate } from 'react-router-dom';
 
+const SITUACAO_CONTADOR = {
+  CARREGANDO: 'carregando',
+  PRONTO: 'pronto',
+  FALHOU: 'falhou',
+};
+
+const CONTADORES_INICIAIS = {
+  imoveis: { situacao: SITUACAO_CONTADOR.CARREGANDO, total: 0 },
+  locadores: { situacao: SITUACAO_CONTADOR.CARREGANDO, total: 0 },
+  locatarios: { situacao: SITUACAO_CONTADOR.CARREGANDO, total: 0 },
+  compromissos: { situacao: SITUACAO_CONTADOR.CARREGANDO, total: 0 },
+};
+
+// Mesmas cores do Badge de status em components/Badge. INATIVO fica de fora do gráfico porque a
+// listagem de imóveis já esconde os inativados por padrão (exclusão lógica).
+const STATUS_DO_GRAFICO_DE_IMOVEIS = [
+  { status: 'DISPONIVEL', rotulo: 'Disponível', cor: '#3b82f6' },
+  { status: 'ALUGADO', rotulo: 'Alugado', cor: '#10b981' },
+  { status: 'VENDIDO', rotulo: 'Vendido', cor: '#9ca3af' },
+];
+
+// As listagens chegam como array puro (gateway atual) ou como { data: [...] } (formato paginado).
+function extrairLista(resposta) {
+  const corpo = resposta.data?.data ?? resposta.data;
+  return Array.isArray(corpo) ? corpo : [];
+}
+
+function montarGraficoDeImoveisPorStatus(imoveis) {
+  return STATUS_DO_GRAFICO_DE_IMOVEIS
+    .map(({ status, rotulo, cor }) => ({
+      name: rotulo,
+      color: cor,
+      value: imoveis.filter((imovel) => imovel.status === status).length,
+    }))
+    .filter((fatia) => fatia.value > 0);
+}
+
+// "…" enquanto carrega e "—" se falhou: antes os dois casos apareciam como "0", o que escondia
+// uma falha de backend atrás de um número que parecia legítimo.
+function textoDoContador({ situacao, total }) {
+  if (situacao === SITUACAO_CONTADOR.CARREGANDO) return '…';
+  if (situacao === SITUACAO_CONTADOR.FALHOU) return '—';
+  return total;
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
-  
+
   // --- ESTADOS GLOBAIS DO DASHBOARD ---
   const [menuAberto, setMenuAberto] = useState(() => {
     const preferenciaSalva = localStorage.getItem('@gesimo:menuAberto');
@@ -23,59 +68,66 @@ export default function Dashboard() {
 
   const [nome, setNome] = useState('');
   const [ehAdmin, setEhAdmin] = useState(false);
-  
-  // Estado inicial estruturado
-  const [dados, setDados] = useState({
-    imoveis: 0, locadores: 0, locatarios: 0, compromissos: 0,
-    grafico: [],
-    contratos: [], 
-    agenda: [] 
-  });
+
+  const [contadores, setContadores] = useState(CONTADORES_INICIAIS);
+  const [graficoDeImoveis, setGraficoDeImoveis] = useState([]);
+
+  // Ainda não existe endpoint que alimente estas duas seções (o antigo /dashboard/resumo nunca
+  // foi implementado no gateway); ficam vazias, com a mensagem de "nenhum dado", até existir.
+  const contratosPorVencimento = [];
+  const agendaDeHoje = [];
 
   // --- EFEITOS ---
   useEffect(() => {
     setNome(localStorage.getItem('@gesimo:nome') || 'Usuário');
-    
-    const carregarDadosDoBanco = async () => {
+
+    let telaAindaMontada = true;
+
+    // Cada contador busca e atualiza por conta própria: antes o Dashboard esperava as 4 chamadas
+    // (e mais uma em sequência) para preencher qualquer card, então um endpoint lento ou com
+    // retentativas atrasava todos. O token é anexado pelo interceptor do axios (services/api.js).
+    //
+    // "opcoes.lerTotalNaResposta": para rotas paginadas (hoje só /locatarios), a lista traz apenas a
+    // página, então o total real vem de outro campo da resposta (meta.total); sem isso o contador
+    // mostraria o tamanho da página (10), não o de cadastros.
+    const carregarContador = async (chave, rota, aoReceberLista, opcoes = {}) => {
       try {
-        const token = localStorage.getItem('@gesimo:token');
-        const config = { headers: { Authorization: `Bearer ${token}` } };
+        const resposta = await api.get(rota, { params: opcoes.parametros });
+        const lista = extrairLista(resposta);
+        const total = opcoes.lerTotalNaResposta ? opcoes.lerTotalNaResposta(resposta) : lista.length;
+        if (!Number.isInteger(total)) throw new Error('A resposta não trouxe o total de registros.');
+        if (!telaAindaMontada) return;
 
-        // 1. Busca as contagens reais dos 4 microsserviços simultaneamente
-        // O .catch individual garante que se uma rota falhar, as outras continuam funcionando
-        const [resImoveis, resLocadores, resLocatarios, resCompromissos] = await Promise.all([
-          api.get('/imoveis', config).catch(() => ({ data: [] })),
-          api.get('/locadores', config).catch(() => ({ data: [] })),
-          api.get('/locatarios', config).catch(() => ({ data: [] })),
-          api.get('/appointments', config).catch(() => ({ data: [] }))
-        ]);
-
-        // 2. Tenta buscar os dados visuais (Gráfico e Agenda) se a rota existir
-        let dadosVisuais = { grafico: [], contratos: [], agenda: [] };
-        try {
-          const resumo = await api.get('/dashboard/resumo', config);
-          dadosVisuais = resumo.data;
-        } catch (erroResumo) {
-          console.warn("Rota /dashboard/resumo não encontrada. Os gráficos ficarão vazios por enquanto.");
-        }
-
-        // 3. Atualiza o estado da tela mesclando as contagens reais com os dados visuais
-        setDados({
-          imoveis: resImoveis.data.data?.length || resImoveis.data?.length || 0,
-          locadores: resLocadores.data.data?.length || resLocadores.data?.length || 0,
-          locatarios: resLocatarios.data.data?.length || resLocatarios.data?.length || 0,
-          compromissos: resCompromissos.data.data?.length || resCompromissos.data?.length || 0,
-          grafico: dadosVisuais.grafico || [],
-          contratos: dadosVisuais.contratos || [],
-          agenda: dadosVisuais.agenda || [] 
-        });
-
+        setContadores((anteriores) => ({
+          ...anteriores,
+          [chave]: { situacao: SITUACAO_CONTADOR.PRONTO, total },
+        }));
+        aoReceberLista?.(lista);
       } catch (erro) {
-        console.error("Erro geral ao buscar dados do dashboard:", erro);
+        console.error(`Erro ao carregar o contador "${chave}" (${rota}):`, erro);
+        if (!telaAindaMontada) return;
+
+        setContadores((anteriores) => ({
+          ...anteriores,
+          [chave]: { situacao: SITUACAO_CONTADOR.FALHOU, total: 0 },
+        }));
       }
     };
 
-    carregarDadosDoBanco();
+    carregarContador('imoveis', '/imoveis', (imoveis) =>
+      setGraficoDeImoveis(montarGraficoDeImoveisPorStatus(imoveis)),
+    );
+    carregarContador('locadores', '/locadores');
+    // Só o total interessa: limit=1 evita trazer uma página inteira de locatários para contar
+    carregarContador('locatarios', '/locatarios', undefined, {
+      parametros: { limit: 1 },
+      lerTotalNaResposta: (resposta) => resposta.data?.meta?.total,
+    });
+    carregarContador('compromissos', '/agendamentos');
+
+    return () => {
+      telaAindaMontada = false;
+    };
   }, []);
 
   // Persiste a preferência do menu
@@ -85,14 +137,14 @@ export default function Dashboard() {
 
 
   return (
-    <div className="flex h-full w-screen bg-cream overflow-hidden font-sans">
+    <div className="flex h-full w-full bg-cream overflow-hidden font-sans">
       
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nome} />
 
-      <div className="flex-1 flex flex-col overflow-y-auto">
+      <div className="min-w-0 flex-1 flex flex-col overflow-y-auto">
         <Header nome={nome} />
 
-        <main className="p-8 max-w-7xl mx-auto w-full">
+        <main className="p-4 sm:p-6 xl:p-8 max-w-7xl mx-auto w-full">
           
           {/* Saudação Dinâmica */}
           <div className="mb-8">
@@ -102,8 +154,8 @@ export default function Dashboard() {
 
           {/* CARDS DE KPI (Agora conectados ao banco) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-            {[ { title: "Imóveis", val: dados.imoveis, icon: Home, path: "/imoveis" }, { title: "Locadores", val: dados.locadores, icon: Users, path: "/locadores" }, 
-               { title: "Locatários", val: dados.locatarios, icon: UserCheck, path: "/locatarios" }, { title: "Compromissos", val: dados.compromissos, icon: Calendar, path: "/agendamentos" } 
+            {[ { title: "Imóveis", contador: contadores.imoveis, icon: Home, path: "/imoveis" }, { title: "Locadores", contador: contadores.locadores, icon: Users, path: "/locadores" },
+               { title: "Locatários", contador: contadores.locatarios, icon: UserCheck, path: "/locatarios" }, { title: "Compromissos", contador: contadores.compromissos, icon: Calendar, path: "/agendamentos" }
             ].map((card, index) => {
               const Icon = card.icon;
               return (
@@ -112,7 +164,7 @@ export default function Dashboard() {
                     <Icon size={20} className="text-gray-600 group-hover:text-brand-700 transition-colors" />
                   </div>
                   <span className="text-sm text-gray-500 font-medium mb-1">{card.title}</span>
-                  <span className="text-4xl font-bold text-gray-900 tracking-tight">{card.val || 0}</span>
+                  <span className="text-4xl font-bold text-gray-900 tracking-tight">{textoDoContador(card.contador)}</span>
                 </div>
               );
             })}
@@ -126,14 +178,14 @@ export default function Dashboard() {
               <h2 className="text-lg font-bold text-gray-900 mb-6">Contratos por Vencimento</h2>
               
               <div className="flex flex-col gap-4">
-                {dados.contratos?.map((item, index) => (
+                {contratosPorVencimento.map((item, index) => (
                   <div key={index} className="flex items-center justify-between border-b border-gray-50 pb-4 last:border-0 last:pb-0">
                     <span className="text-sm text-gray-600 font-medium">{item.label}</span>
                     <span className={`text-sm font-bold ${item.color}`}>{item.value}</span>
                   </div>
                 ))}
 
-                {(!dados.contratos || dados.contratos.length === 0) && (
+                {contratosPorVencimento.length === 0 && (
                   <p className="text-sm text-gray-400 text-center py-4">Nenhum dado de contrato encontrado.</p>
                 )}
               </div>
@@ -145,14 +197,14 @@ export default function Dashboard() {
               
               <div className="relative w-full h-48 mt-2 flex items-center justify-center">
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-3xl font-bold text-gray-900">{dados.imoveis}</span>
+                  <span className="text-3xl font-bold text-gray-900">{textoDoContador(contadores.imoveis)}</span>
                   <span className="text-xs text-gray-400 font-medium">Total</span>
                 </div>
                 
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={dados.grafico} innerRadius={60} outerRadius={80} paddingAngle={2} dataKey="value" stroke="none">
-                      {dados.grafico?.map((entry, index) => (
+                    <Pie data={graficoDeImoveis} innerRadius={60} outerRadius={80} paddingAngle={2} dataKey="value" stroke="none">
+                      {graficoDeImoveis.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
@@ -162,7 +214,7 @@ export default function Dashboard() {
               </div>
 
               <div className="flex gap-6 mt-4 justify-center">
-                {dados.grafico?.map((item, index) => (
+                {graficoDeImoveis.map((item, index) => (
                   <div key={index} className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }}></span>
                     <span className="text-xs text-gray-600 font-medium">{item.name}</span>
@@ -178,7 +230,7 @@ export default function Dashboard() {
             <h2 className="text-lg font-bold text-gray-900 mb-6">Agenda de Hoje</h2>
             
             <div className="flex flex-col">
-              {dados.agenda?.map((item, index) => (
+              {agendaDeHoje.map((item, index) => (
                 <div key={index} className="flex items-center justify-between border-b border-gray-50 py-4 first:pt-0 last:border-0 last:pb-0 group">
                   
                   {/* Horário */}
@@ -202,7 +254,7 @@ export default function Dashboard() {
                 </div>
               ))}
 
-              {(!dados.agenda || dados.agenda.length === 0) && (
+              {agendaDeHoje.length === 0 && (
                 <p className="text-sm text-gray-400 py-6 text-center">Você não tem compromissos agendados para hoje.</p>
               )}
             </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "../Button";
 import { api } from "../../services/api";
 import { prepararReciboAluguel, baixarReciboAluguelPdf } from "../../services/recibos";
@@ -8,6 +8,8 @@ import { mensagemDeErro } from "../../utils/erros";
 import { nomeDoLocatario, documentoDoLocatario, enderecoDoImovel } from "../../utils/posse";
 import { mesAtual } from "../../utils/memoriaCalculo";
 import ModalRegistrarRepasse from "./ModalRegistrarRepasse";
+import SelecaoPrestacaoContas from "../SelecaoPrestacaoContas";
+import { parametrosDaSelecao, selecaoPadrao } from "../../utils/prestacaoContas";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
@@ -26,6 +28,35 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
   const [reciboGerado, setReciboGerado] = useState(null); // previa da API, só quando repasse.pendente === false
   const [registrandoRepasse, setRegistrandoRepasse] = useState(false);
 
+  // Prévia do imóvel/mês escolhidos (com o que pode entrar) e o que o usuário marcou
+  const [previaDoMes, setPreviaDoMes] = useState(null);
+  const [selecao, setSelecao] = useState(null);
+
+  useEffect(() => {
+    if (!imovelEscolhido || !competencia) return undefined;
+    let cancelado = false;
+
+    prepararReciboAluguel({ idImovel: imovelEscolhido, idLocador: locadorId, competencia: `${competencia}-01` })
+      .then((previa) => {
+        if (cancelado) return;
+        setErro(null);
+        setPreviaDoMes({ chave: `${imovelEscolhido}|${competencia}`, ...previa });
+        setSelecao(selecaoPadrao(previa));
+      })
+      .catch((falha) => {
+        if (cancelado) return;
+        setPreviaDoMes(null);
+        setErro(mensagemDeErro(falha, "Erro ao carregar os dados da prestação de contas."));
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [imovelEscolhido, competencia, locadorId]);
+
+  // Só vale a prévia do imóvel e mês que estão na tela agora
+  const previaAtual = previaDoMes?.chave === `${imovelEscolhido}|${competencia}` ? previaDoMes : null;
+
   // nomeLocador/documentoLocador já vêm prontos da tela do locador (que sempre os fornece)
   const nomeLocador = locadorNome;
   const documentoLocador = locadorDocumento;
@@ -38,6 +69,8 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
       return;
     }
 
+    if (!previaAtual) return;
+
     setErro(null);
     setGerando(true);
     try {
@@ -45,7 +78,8 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
 
       // A prévia diz qual é o locatário atual do imóvel — só se sabe isso depois de consultar o
       // contrato ativo (mesmo padrão em 2 passos já usado no Informe de Rendimentos).
-      const previa = await prepararReciboAluguel({ idImovel: imovelEscolhido, idLocador: locadorId, competencia: competenciaData });
+      const escolhas = parametrosDaSelecao(selecao);
+      const previa = await prepararReciboAluguel({ idImovel: imovelEscolhido, idLocador: locadorId, competencia: competenciaData, ...escolhas });
 
       let nomeLocatario;
       let documentoLocatario;
@@ -62,6 +96,7 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
         idImovel: imovelEscolhido,
         idLocador: locadorId,
         competencia: competenciaData,
+        ...escolhas,
         nomeLocador,
         documentoLocador,
         ...(nomeLocatario && { nomeLocatario, documentoLocatario }),
@@ -70,8 +105,9 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
 
       baixarBlob(blob, nomeArquivo);
 
-      if (!previa.repasse.pendente) {
-        setReciboGerado(previa);
+      // Sem líquido positivo não há repasse a registrar
+      if (!previa.repasse.pendente && previa.repasse.valorLiquido >= 0) {
+        setReciboGerado({ ...previa, selecao });
       } else {
         onClose();
       }
@@ -92,9 +128,8 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
           idImovel: reciboGerado.idImovel,
           idContrato: reciboGerado.contrato?.id,
           competencia: reciboGerado.competencia,
-          valorAluguelBruto: reciboGerado.repasse.valorBruto,
-          valorComissao: reciboGerado.repasse.valorComissao,
-          valorRepassado: reciboGerado.repasse.valorLiquido,
+          // O repasse abre com as mesmas escolhas do documento recém-gerado
+          selecao: reciboGerado.selecao,
         }}
         onClose={onClose}
         onSuccess={onClose}
@@ -152,6 +187,9 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
         />
       </div>
 
+      {previaAtual && selecao && <SelecaoPrestacaoContas previa={previaAtual} selecao={selecao} onChange={setSelecao} />}
+      {imovelEscolhido && !previaAtual && !erro && <p className="text-sm text-gray-500">Carregando os itens do mês...</p>}
+
       {erro && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {erro}
@@ -162,7 +200,7 @@ export default function ModalGerarReciboAluguel({ locadorId, locadorNome, locado
         <Button variant="secondary" type="button" onClick={onClose} disabled={gerando}>
           Cancelar
         </Button>
-        <Button variant="primary" type="submit" disabled={gerando}>
+        <Button variant="primary" type="submit" disabled={gerando || !previaAtual}>
           {gerando ? "Gerando..." : "Gerar e baixar PDF"}
         </Button>
       </div>

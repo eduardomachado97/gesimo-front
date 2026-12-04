@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { HelpCircle, Minus, Square, Copy, X } from "lucide-react";
+import { HelpCircle, Minus, RotateCw, Square, Copy, X } from "lucide-react";
+import { atualizarPaginaAtual } from "../../utils/atualizarPagina";
 import AvisoAtualizacao from "../AvisoAtualizacao";
 
 const NOME_JANELA = "Estilo Imóveis - GesImo";
@@ -47,6 +48,15 @@ export default function BarraDeTitulo() {
 
       <div className="regiao-nao-arrastavel ml-auto flex h-full items-center">
         <AvisoAtualizacao />
+
+        <button
+          onClick={atualizarPaginaAtual}
+          title="Atualizar página (F5)"
+          aria-label="Atualizar página"
+          className="rounded-lg p-2 text-brand-100 transition-colors hover:bg-brand-800"
+        >
+          <RotateCw size={15} />
+        </button>
 
         <div className="relative" ref={ajudaRef}>
           <button

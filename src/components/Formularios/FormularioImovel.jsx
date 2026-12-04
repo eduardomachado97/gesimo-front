@@ -7,7 +7,8 @@ import SeletorProprietarios, {
 } from "./SeletorProprietarios";
 import ModalConfirmacaoPosse from "./ModalConfirmacaoPosse";
 import CampoCep from "../CampoCep";
-import { mensagemDeErro, separarRuaEComplemento } from "../../utils/posse";
+import CampoListaInscricoes from "./CampoListaInscricoes";
+import { mensagemDeErro, ruaEComplementoDoEndereco } from "../../utils/posse";
 
 // Reutilizamos o InputGroup com a mesma estética limpa
 const InputGroup = ({
@@ -66,12 +67,12 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
   const [loading, setLoading] = useState(false);
   const [enderecoBloqueado, setEnderecoBloqueado] = useState(false);
   const [proprietarios, setProprietarios] = useState([]);
+  const [inscricoesIPTU, setInscricoesIPTU] = useState([]);
+  const [inscricoesBombeiro, setInscricoesBombeiro] = useState([]);
   const [modalPosseAberto, setModalPosseAberto] = useState(false);
 
   // O estado reflete exatamente os nomes esperados pelo DTO
   const [formData, setFormData] = useState({
-    inscricaoIPTU: "",
-    inscricaoBombeiro: "",
     metragem: "",
     classificacao: "",
     tipologia: "",
@@ -93,10 +94,8 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
 
   React.useEffect(() => {
     if (initialData) {
-      const { rua, complemento } = separarRuaEComplemento(initialData.endereco?.rua);
+      const { rua, complemento } = ruaEComplementoDoEndereco(initialData.endereco);
       setFormData({
-        inscricaoIPTU: initialData.inscricaoIPTU || "",
-        inscricaoBombeiro: initialData.inscricaoBombeiro || "",
         metragem: initialData.metragem || "",
         classificacao: initialData.classificacao || "",
         tipologia: initialData.tipologia || "",
@@ -119,6 +118,9 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
           })),
         );
       }
+
+      setInscricoesIPTU(Array.isArray(initialData.inscricoesIPTU) ? initialData.inscricoesIPTU : []);
+      setInscricoesBombeiro(Array.isArray(initialData.inscricoesBombeiro) ? initialData.inscricoesBombeiro : []);
     }
   }, [initialData]);
 
@@ -155,19 +157,11 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
   };
 
   const montarPayload = () => {
-    // Se tiver complemento, junta com a rua para contornar a ausência da coluna no banco
-    const ruaFormatada = formData.complemento
-      ? `${formData.rua} - ${formData.complemento}`
-      : formData.rua;
-
-    // Montamos o Payload EXATAMENTE como o DTO `CriarImovelDto` exige
+    // Montamos o Payload EXATAMENTE como o DTO `CriarImovelDto` exige. Descarta linhas deixadas em
+    // branco (o usuário clicou em "Adicionar inscrição" mas não chegou a preencher).
     return {
-      ...(formData.inscricaoIPTU && {
-        inscricaoIPTU: formData.inscricaoIPTU,
-      }),
-      ...(formData.inscricaoBombeiro && {
-        inscricaoBombeiro: formData.inscricaoBombeiro,
-      }),
+      inscricoesIPTU: inscricoesIPTU.map((v) => v.trim()).filter(Boolean),
+      inscricoesBombeiro: inscricoesBombeiro.map((v) => v.trim()).filter(Boolean),
       ...(formData.metragem && { metragem: formData.metragem }),
       classificacao: formData.classificacao,
       tipologia: formData.tipologia,
@@ -175,8 +169,9 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
 
       // O Endereço vai como um objeto aninhado
       endereco: {
-        rua: ruaFormatada,
+        rua: formData.rua,
         numero: formData.numero || "S/N",
+        complemento: formData.complemento.trim() || null,
         bairro: formData.bairro,
         cidade: formData.cidade,
         estado: formData.estado,
@@ -305,25 +300,28 @@ export default function FormularioImovel({ onClose, onSuccess, initialData }) {
         </h3>
         <div className="grid grid-cols-3 gap-4">
           <InputGroup
-            label="Inscrição IPTU"
-            name="inscricaoIPTU"
-            value={formData.inscricaoIPTU}
-            onChange={handleChange}
-            placeholder="Opcional"
-          />
-          <InputGroup
-            label="Inscrição Bombeiros"
-            name="inscricaoBombeiro"
-            value={formData.inscricaoBombeiro}
-            onChange={handleChange}
-            placeholder="Opcional"
-          />
-          <InputGroup
             label="Metragem"
             name="metragem"
             value={formData.metragem}
             onChange={handleChange}
             placeholder="Ex: 150m²"
+          />
+        </div>
+
+        {/* Listas: alguns imóveis têm mais de uma inscrição (lote desmembrado que a prefeitura
+            ainda não unificou). */}
+        <div className="grid grid-cols-2 gap-4 mt-4">
+          <CampoListaInscricoes
+            label="Inscrições de IPTU"
+            placeholder="Ex: IPTU-999888"
+            valores={inscricoesIPTU}
+            onChange={setInscricoesIPTU}
+          />
+          <CampoListaInscricoes
+            label="Inscrições de Bombeiros"
+            placeholder="Ex: BOMB-123"
+            valores={inscricoesBombeiro}
+            onChange={setInscricoesBombeiro}
           />
         </div>
       </div>

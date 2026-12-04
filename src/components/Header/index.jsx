@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Search, Bell, ChevronDown, LogOut } from 'lucide-react';
+import { Search, Bell, ChevronDown, LogOut, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { encerrarSessao } from '../../services/api';
+import { pedirNovidades } from '../../utils/novidades';
 
 export default function Header({ nome }) {
   const [menuAberto, setMenuAberto] = useState(false);
@@ -20,10 +21,10 @@ export default function Header({ nome }) {
   return (
     //Mantive o layout h-20 e o pl-10 na busca para garantir que o texto não colida com o ícone,
     //mantendo o respiro que prioriza a minimalismo que definimos.
-    <header className="h-20 border-b border-gray-200 flex items-center justify-between px-8 bg-white shrink-0 shadow-sm">
+    <header className="h-20 border-b border-gray-200 flex items-center justify-between gap-4 px-4 xl:px-8 bg-white shrink-0 shadow-sm">
       
       {/* Área de Busca Global */}
-      <div className="w-96 relative">
+      <div className="w-96 max-w-[45%] min-w-0 relative">
         <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
         <input 
           type="text" 
@@ -63,6 +64,16 @@ export default function Header({ nome }) {
           {/* Menu Dropdown de Sair */}
           {menuAberto && (
             <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg ring-1 ring-black ring-opacity-5 z-50 py-1 border border-gray-100">
+              <button
+                onClick={() => {
+                  setMenuAberto(false);
+                  pedirNovidades();
+                }}
+                className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 font-medium transition-colors flex items-center gap-2"
+              >
+                <Sparkles size={16} />
+                Novidades
+              </button>
               <button
                 onClick={handleLogout}
                 className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-medium transition-colors flex items-center gap-2"

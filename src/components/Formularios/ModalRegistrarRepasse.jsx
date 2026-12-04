@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "../Button";
 import CampoDecimal from "../CampoDecimal";
 import { criarRepasse, atualizarRepasse, baixarComprovanteRepasse } from "../../services/repasses";
@@ -7,6 +7,9 @@ import { formatarMoeda, numeroParaCampo, paraNumero, hojeIso } from "../../utils
 import { mensagemDeErro } from "../../utils/erros";
 import { baixarBlob } from "../../utils/download";
 import { enderecoDoImovel } from "../../utils/posse";
+import ListaDeDespesasAbatidas from "../ListaDeDespesasAbatidas";
+import { prepararReciboAluguel, prepararReciboGrupo } from "../../services/recibos";
+import { calcularRepasseLiquido, selecaoPadrao, somarDespesas } from "../../utils/prestacaoContas";
 
 const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white";
 
@@ -15,9 +18,10 @@ const classeCampo = "w-full p-2 border border-gray-300 rounded-lg text-sm focus:
 // - locadorId fixo + imoveis por dropdown: registro manual na seção de Repasses do Locador.
 // - imovelFixo fixo + locadores por dropdown: registro em contexto na aba Repasses do Imóvel.
 // - nem locadorId nem imovelFixo: registro na tela central (locadores+imoveis, ambos por dropdown).
-// - "valoresIniciais" informado, sem "repasseId" (atalho pós-Recibo de Aluguel): imóvel+mês+valores já
-//   vêm calculados e ficam fixos — só falta confirmar a data do repasse, a forma de pagamento e,
-//   opcionalmente, anexar o comprovante.
+// - "valoresIniciais" informado, sem "repasseId" (atalho pós-Prestação de Contas): imóvel+mês ficam fixos e as
+//   despesas escolhidas no documento já vêm marcadas.
+// Nos modos de criação, aluguel, comissão e líquido são preenchidos pelo que está lançado no imóvel naquele mês
+// (ALUGUEL − COMISSÃO − DESPESAS), e continuam editáveis. As despesas marcadas são gravadas junto do repasse.
 // - "repasseId" informado (editar um repasse já existente): imóvel+mês continuam fixos (a API não
 //   aceita mudá-los — ver AtualizarRepasseDto), mas os valores/data/forma/observação/comprovante são
 //   editáveis.
@@ -34,7 +38,6 @@ export default function ModalRegistrarRepasse({
 }) {
   const editando = Boolean(repasseId);
   const identidadeFixa = Boolean(valoresIniciais); // imóvel+mês não mudam nem no atalho pós-recibo nem na edição
-  const valoresFixos = identidadeFixa && !editando; // só o atalho pós-recibo trava os 3 valores
   const imovelEhFixo = identidadeFixa || Boolean(imovelFixo); // valoresIniciais OU vindo da aba do Imóvel
 
   const [idLocadorSelecionado, setIdLocadorSelecionado] = useState(
@@ -62,7 +65,107 @@ export default function ModalRegistrarRepasse({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(null);
 
-  const idLocadorFinal = locadorId ?? idLocadorSelecionado;
+  const idLocadorFinal = locadorId ?? (idLocadorSelecionado || valoresIniciais?.idLocador);
+  const idGrupo = valoresIniciais?.idGrupo;
+
+  // O que está lançado no imóvel (ou grupo) no mês: aluguel, comissão e as despesas que podem abater
+  const [lancamentos, setLancamentos] = useState(null);
+  const [idsDespesas, setIdsDespesas] = useState(() => (valoresIniciais?.abatimentos ?? []).map((item) => item.idDespesa));
+  const [erroLancamentos, setErroLancamentos] = useState(null);
+  const chave = idLocadorFinal && idImovel && competencia ? `${idLocadorFinal}|${idGrupo ?? idImovel}|${competencia}` : null;
+
+  useEffect(() => {
+    if (!chave) return undefined;
+    let cancelado = false;
+
+    const parametros = { idLocador: idLocadorFinal, competencia: competenciaParaData(competencia) };
+    const consulta = idGrupo ? prepararReciboGrupo({ ...parametros, idGrupo }) : prepararReciboAluguel({ ...parametros, idImovel });
+
+    consulta
+      .then((previa) => {
+        if (cancelado) return;
+        setErroLancamentos(null);
+        setLancamentos({ chave, ...previa });
+        // Editando, valem os valores e as despesas já gravados: nada é recalculado até o usuário mexer
+        if (editando) return;
+
+        const selecao = valoresIniciais?.selecao ?? selecaoPadrao(previa);
+        const bruto = selecao.incluirAluguel ? previa.aluguel.valorBruto : 0;
+        const comissao = selecao.incluirComissao ? previa.aluguel.valorComissao : 0;
+        const despesas = somarDespesas(previa.itensDisponiveis, selecao.idsDespesas);
+
+        setIdsDespesas(selecao.idsDespesas);
+        setValorAluguelBruto(numeroParaCampo(bruto));
+        setValorComissao(numeroParaCampo(comissao));
+        setValorRepassado(numeroParaCampo(calcularRepasseLiquido(bruto, comissao, despesas)));
+      })
+      .catch((falha) => {
+        if (cancelado) return;
+        setLancamentos(null);
+        setErroLancamentos(mensagemDeErro(falha, "Não foi possível buscar os lançamentos deste mês."));
+      });
+
+    return () => {
+      cancelado = true;
+    };
+    // "chave" resume locador, imóvel/grupo e mês: só eles pedem uma nova busca
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+
+  const lancamentosAtuais = lancamentos?.chave === chave ? lancamentos : null;
+  // As despesas disponíveis agora, mais as já gravadas no repasse que não aparecem mais na lista
+  const itensDisponiveis = lancamentosAtuais?.itensDisponiveis ?? [];
+  const itens = [
+    ...itensDisponiveis,
+    ...(valoresIniciais?.abatimentos ?? []).filter((gravado) => !itensDisponiveis.some((item) => item.idDespesa === gravado.idDespesa)),
+  ];
+  const totalDespesas = somarDespesas(itens, idsDespesas);
+
+  // Mexer no aluguel, na comissão ou nas despesas recalcula o líquido (que ainda pode ser ajustado à mão)
+  const recalcularLiquido = (bruto, comissao, despesas) => {
+    const numeroBruto = paraNumero(bruto);
+    const numeroComissao = paraNumero(comissao);
+    if (!Number.isFinite(numeroBruto) || !Number.isFinite(numeroComissao)) return;
+    setValorRepassado(numeroParaCampo(calcularRepasseLiquido(numeroBruto, numeroComissao, despesas)));
+  };
+
+  const alterarBruto = (valor) => {
+    setValorAluguelBruto(valor);
+    recalcularLiquido(valor, valorComissao, totalDespesas);
+  };
+
+  const alterarComissao = (valor) => {
+    setValorComissao(valor);
+    recalcularLiquido(valorAluguelBruto, valor, totalDespesas);
+  };
+
+  const alternarDespesa = (idDespesa) => {
+    const novos = idsDespesas.includes(idDespesa) ? idsDespesas.filter((id) => id !== idDespesa) : [...idsDespesas, idDespesa];
+    setIdsDespesas(novos);
+    recalcularLiquido(valorAluguelBruto, valorComissao, somarDespesas(itens, novos));
+  };
+
+  // Fotografia das despesas marcadas (e, no grupo, o valor de cada contrato), para consulta futura
+  const camposDosAbatimentos = () => {
+    const marcadas = itens.filter((item) => idsDespesas.includes(item.idDespesa));
+    const abatimentos = marcadas.map(({ idDespesa, tipo, descricao, valor, competencia: mes }) => ({ idDespesa, tipo, descricao, valor, competencia: mes }));
+    const detalhamento = (lancamentosAtuais?.blocos ?? []).map((bloco) => {
+      const despesasDoContrato = somarDespesas(bloco.itensDisponiveis ?? [], idsDespesas);
+      return {
+        idContrato: bloco.idContrato,
+        valorBruto: bloco.aluguel.valorBruto,
+        valorComissao: bloco.aluguel.valorComissao,
+        valorDespesas: despesasDoContrato,
+        valorLiquido: calcularRepasseLiquido(bloco.aluguel.valorBruto, bloco.aluguel.valorComissao, despesasDoContrato),
+      };
+    });
+
+    return {
+      valorDespesas: totalDespesas,
+      abatimentos: JSON.stringify(abatimentos),
+      ...(idGrupo && detalhamento.length > 0 && { detalhamento: JSON.stringify(detalhamento) }),
+    };
+  };
 
   const handleBaixarComprovanteAtual = async () => {
     try {
@@ -93,6 +196,11 @@ export default function ModalRegistrarRepasse({
       return;
     }
 
+    if (repassado < 0) {
+      setErro("As despesas superam o aluguel: o valor repassado não pode ser negativo. Desmarque alguma despesa ou ajuste os valores.");
+      return;
+    }
+
     setErro(null);
     setSalvando(true);
     try {
@@ -103,6 +211,7 @@ export default function ModalRegistrarRepasse({
             valorAluguelBruto: bruto,
             valorComissao: comissao,
             valorRepassado: repassado,
+            ...camposDosAbatimentos(),
             dataRepasse,
             formaPagamento: formaPagamento || undefined,
             observacao: observacao || undefined,
@@ -115,6 +224,9 @@ export default function ModalRegistrarRepasse({
             idLocador: idLocadorFinal,
             idImovel: Number(idImovel),
             idContrato: valoresIniciais?.idContrato ?? undefined,
+            // Repasse de um GRUPO: um lançamento por locador e mês com o total; o imóvel é a "âncora" do grupo
+            ...(idGrupo && { idGrupo, nomeGrupo: valoresIniciais.nomeGrupo }),
+            ...camposDosAbatimentos(),
             competencia: competenciaParaData(competencia),
             valorAluguelBruto: bruto,
             valorComissao: comissao,
@@ -137,12 +249,6 @@ export default function ModalRegistrarRepasse({
 
   return (
     <form onSubmit={handleSubmit} className="p-6 space-y-4">
-      {valoresFixos && (
-        <p className="text-sm text-gray-500">
-          Os valores abaixo já foram calculados a partir do Recibo de Aluguel gerado. Confirme a data em
-          que o repasse foi feito (e, se quiser, a forma de pagamento e o comprovante).
-        </p>
-      )}
       {editando && (
         <p className="text-sm text-gray-500">
           Imóvel e mês de referência não podem ser alterados — para corrigi-los, exclua este repasse e
@@ -205,31 +311,34 @@ export default function ModalRegistrarRepasse({
           )}
         </div>
 
+        <div className="md:col-span-2 border border-gray-200 rounded-xl px-3 divide-y divide-gray-100">
+          <p className="py-2 text-sm font-medium text-gray-700">Despesas abatidas do aluguel neste mês</p>
+          {erroLancamentos && <p className="py-2 text-xs text-amber-800">{erroLancamentos} Preencha os valores à mão.</p>}
+          {!chave && <p className="py-2 text-xs text-gray-500">Escolha o locador, o imóvel e o mês para buscar os lançamentos.</p>}
+          {chave && !lancamentosAtuais && !erroLancamentos && <p className="py-2 text-xs text-gray-500">Buscando os lançamentos do mês...</p>}
+          {(lancamentosAtuais || itens.length > 0) && <ListaDeDespesasAbatidas itens={itens} idsMarcados={idsDespesas} onAlternar={alternarDespesa} />}
+          {lancamentosAtuais?.aluguel.pendente && (
+            <p className="py-2 text-xs text-amber-800">Atenção: o aluguel deste mês ainda não consta como pago.</p>
+          )}
+          <div className="flex justify-between py-2 text-sm font-semibold text-gray-900">
+            <span>Total das despesas</span>
+            <span>{formatarMoeda(totalDespesas)}</span>
+          </div>
+        </div>
+
         <div>
           <label htmlFor="repasse-bruto" className="block text-sm text-gray-700 mb-1">Valor do aluguel (bruto)</label>
-          {valoresFixos ? (
-            <div className="px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-700">{formatarMoeda(valorAluguelBruto)}</div>
-          ) : (
-            <CampoDecimal id="repasse-bruto" prefixo="R$" placeholder="0,00" value={valorAluguelBruto} onChange={setValorAluguelBruto} />
-          )}
+          <CampoDecimal id="repasse-bruto" prefixo="R$" placeholder="0,00" value={valorAluguelBruto} onChange={alterarBruto} />
         </div>
 
         <div>
           <label htmlFor="repasse-comissao" className="block text-sm text-gray-700 mb-1">Comissão retida</label>
-          {valoresFixos ? (
-            <div className="px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-700">{formatarMoeda(valorComissao)}</div>
-          ) : (
-            <CampoDecimal id="repasse-comissao" prefixo="R$" placeholder="0,00" value={valorComissao} onChange={setValorComissao} />
-          )}
+          <CampoDecimal id="repasse-comissao" prefixo="R$" placeholder="0,00" value={valorComissao} onChange={alterarComissao} />
         </div>
 
         <div>
-          <label htmlFor="repasse-liquido" className="block text-sm text-gray-700 mb-1">Valor repassado (líquido)</label>
-          {valoresFixos ? (
-            <div className="px-3 py-2 border border-gray-200 bg-emerald-50 rounded-lg text-sm font-semibold text-emerald-800">{formatarMoeda(valorRepassado)}</div>
-          ) : (
-            <CampoDecimal id="repasse-liquido" prefixo="R$" placeholder="0,00" value={valorRepassado} onChange={setValorRepassado} />
-          )}
+          <label htmlFor="repasse-liquido" className="block text-sm text-gray-700 mb-1">Valor repassado (aluguel − comissão − despesas)</label>
+          <CampoDecimal id="repasse-liquido" prefixo="R$" placeholder="0,00" value={valorRepassado} onChange={setValorRepassado} />
         </div>
 
         <div>

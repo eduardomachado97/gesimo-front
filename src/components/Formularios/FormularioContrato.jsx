@@ -77,7 +77,7 @@ function anoParaPrimeiroReajusteAnual(dataInicioIso, mesEscolhido) {
 // ==========================================
 // SUBCOMPONENTE: BUSCADOR COM FILTRO LOCAL
 // ==========================================
-const BuscadorPessoa = ({ label, placeholder, endpoint, obterNome, onSelecionar }) => {
+export const BuscadorPessoa = ({ label, placeholder, endpoint, obterNome, onSelecionar }) => {
   const [busca, setBusca] = useState("");
   const [todosDados, setTodosDados] = useState([]); // Guarda a lista inteira do banco
   const [resultados, setResultados] = useState([]); // Guarda apenas os filtrados
@@ -185,6 +185,10 @@ const BuscadorPessoa = ({ label, placeholder, endpoint, obterNome, onSelecionar 
 // essa relação, então quem chama precisa resolver o nome à parte (ver Imoveis/detalhes.jsx).
 export default function FormularioContrato({ imovelId, imovel, contrato, proprietarios = [], locatarioFixo, nomeLocatario, onClose, onSuccess }) {
   const modoEdicao = Boolean(contrato);
+  // Contrato compartilhado: um contrato (e um aluguel só) cobrindo mais de um imóvel. Só na criação; depois, as lojas
+  // entram e saem do contrato pela página do grupo.
+  const [imoveisDisponiveis, setImoveisDisponiveis] = useState([]);
+  const [idsImoveisAdicionais, setIdsImoveisAdicionais] = useState([]);
   const restringirLocador = !modoEdicao && proprietarios.length > 0;
   // Em modoEdicao, só contratos ATIVOS podem ter o representante trocado (mesma regra do backend
   // pra atualizarDados — ver ContratosService.atualizarDados).
@@ -287,6 +291,19 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
 
   const podeRescindir = modoEdicao && contrato.status === "ATIVO";
 
+  // Imóveis disponíveis para dividir este contrato (só na criação)
+  useEffect(() => {
+    if (modoEdicao) return;
+
+    api
+      .get("/imoveis", { params: { status: "DISPONIVEL" } })
+      .then((resposta) => {
+        const lista = resposta.data?.data ?? resposta.data ?? [];
+        setImoveisDisponiveis(lista.filter((outro) => String(outro.id) !== String(imovelId) && outro.status === "DISPONIVEL"));
+      })
+      .catch((erro) => console.error("Erro ao carregar os imóveis disponíveis:", erro));
+  }, [modoEdicao, imovelId]);
+
   const handleRescindir = async () => {
     if (!window.confirm("Confirma a rescisão deste contrato? O imóvel volta a ficar disponível para uma nova locação. Essa ação não pode ser desfeita.")) {
       return;
@@ -382,6 +399,7 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
       // 1. Cria o contrato no banco
       const payloadContrato = {
         idImovel: Number(imovelId),
+        ...(idsImoveisAdicionais.length > 0 && { idsImoveisAdicionais: idsImoveisAdicionais.map(Number) }),
         nome: formData.nome.trim(),
         idLocador: Number(formData.idLocador),
         idLocatario: Number(formData.idLocatario),
@@ -691,6 +709,31 @@ export default function FormularioContrato({ imovelId, imovel, contrato, proprie
           />
         </div>
       </div>
+
+      {!modoEdicao && imoveisDisponiveis.length > 0 && (
+        <fieldset className="pt-2 border-t border-gray-100 mt-4">
+          <legend className="block text-sm text-gray-700 mb-1">Este contrato cobre outros imóveis? (opcional)</legend>
+          <p className="mb-2 text-xs text-gray-500">
+            Marque as lojas que entram neste mesmo contrato. O valor do aluguel acima é um só, pelo conjunto.
+          </p>
+          <div className="max-h-40 overflow-y-auto space-y-1">
+            {imoveisDisponiveis.map((outro) => (
+              <label key={outro.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={idsImoveisAdicionais.includes(String(outro.id))}
+                  onChange={(e) =>
+                    setIdsImoveisAdicionais((atuais) =>
+                      e.target.checked ? [...atuais, String(outro.id)] : atuais.filter((id) => id !== String(outro.id)),
+                    )
+                  }
+                />
+                {enderecoDoImovel(outro)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {!modoEdicao && (
         <div className="pt-2 border-t border-gray-100 mt-4">

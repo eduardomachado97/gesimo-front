@@ -1,3 +1,4 @@
+import DespesasDoRepasse from "../../components/DespesasDoRepasse";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Banknote, Download, Pencil, Trash2, ShieldAlert } from "lucide-react";
@@ -194,6 +195,7 @@ export default function Repasses() {
                   <th className="px-4 py-3 font-medium">Mês de referência</th>
                   <th className="px-4 py-3 font-medium">Bruto</th>
                   <th className="px-4 py-3 font-medium">Comissão</th>
+                  <th className="px-4 py-3 font-medium">Despesas</th>
                   <th className="px-4 py-3 font-medium">Repassado</th>
                   <th className="px-4 py-3 font-medium">Data do repasse</th>
                   <th className="px-4 py-3 font-medium">Forma</th>
@@ -204,7 +206,7 @@ export default function Repasses() {
               <tbody className="divide-y divide-gray-100">
                 {repasses.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="px-4 py-8 text-center text-gray-500">
+                    <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
                       {filtroLocador || filtroImovel || filtroDataInicio || filtroDataFim
                         ? "Nenhum repasse encontrado para este filtro."
                         : "Nenhum repasse registrado ainda."}
@@ -220,12 +222,13 @@ export default function Repasses() {
                       </td>
                       <td className="px-4 py-4">
                         <Link to={`/imoveis/${repasse.idImovel}`} className="text-brand-600 hover:text-brand-800 font-medium">
-                          {enderecoImovel(repasse.idImovel)}
+                          {repasse.nomeGrupo ? `Grupo ${repasse.nomeGrupo} (soma das lojas)` : enderecoImovel(repasse.idImovel)}
                         </Link>
                       </td>
                       <td className="px-4 py-4 text-gray-500">{formatarData(repasse.competencia)}</td>
                       <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorAluguelBruto)}</td>
                       <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorComissao)}</td>
+                      <td className="px-4 py-4"><DespesasDoRepasse repasse={repasse} /></td>
                       <td className="px-4 py-4 font-medium text-emerald-700">{formatarMoeda(repasse.valorRepassado)}</td>
                       <td className="px-4 py-4 text-gray-500">{formatarData(repasse.dataRepasse)}</td>
                       <td className="px-4 py-4 text-gray-500">{repasse.formaPagamento || "—"}</td>

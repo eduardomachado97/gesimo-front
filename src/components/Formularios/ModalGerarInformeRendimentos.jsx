@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../Button";
 import { api } from "../../services/api";
-import { prepararInformeRendimentos, baixarInformeRendimentosPdf } from "../../services/informeRendimentos";
+import {
+  prepararInformeRendimentos,
+  baixarInformeRendimentosPdf,
+  prepararInformeRendimentosGrupo,
+  baixarInformeRendimentosGrupoPdf,
+} from "../../services/informeRendimentos";
+import { listarGrupos } from "../../services/grupos";
 import { buscarContaBancariaPadrao } from "../../services/contaBancaria";
 import { baixarBlob } from "../../utils/download";
 import { mensagemDeErro } from "../../utils/erros";
@@ -45,6 +51,22 @@ export default function ModalGerarInformeRendimentos({
   const [informeGerado, setInformeGerado] = useState(false);
   const navigate = useNavigate();
 
+  // Grupos dos imóveis deste locador: cada um vira uma opção "Grupo X (soma das lojas)", que gera um informe
+  // único somando as lojas, com a linha "Referente ao grupo". Só aparece vindo da tela do Locador.
+  const [gruposDoLocador, setGruposDoLocador] = useState([]);
+  useEffect(() => {
+    if (imovelId || imoveis.length === 0) return;
+
+    const idsDeGrupo = new Set(imoveis.map((imovel) => imovel.idGrupo).filter((id) => id !== null && id !== undefined));
+    if (idsDeGrupo.size === 0) return;
+
+    listarGrupos()
+      .then((grupos) => setGruposDoLocador(grupos.filter((grupo) => idsDeGrupo.has(grupo.id))))
+      .catch((falha) => console.error("Erro ao carregar os grupos:", falha));
+  }, [imovelId, imoveis]);
+
+  const grupoEscolhido = imovelEscolhido.startsWith("grupo:") ? imovelEscolhido.slice("grupo:".length) : null;
+
   const gerarEBaixar = async (e) => {
     e.preventDefault();
 
@@ -69,7 +91,9 @@ export default function ModalGerarInformeRendimentos({
 
       // A prévia diz qual contrato (e portanto qual locatário) é o "representativo" do ano escolhido —
       // só se sabe isso depois de consultar as memórias de cálculo já geradas.
-      const previa = await prepararInformeRendimentos({ idImovel: imovelEscolhido, idLocador: locadorEscolhido, ano });
+      const previa = grupoEscolhido
+        ? await prepararInformeRendimentosGrupo({ idGrupo: grupoEscolhido, idLocador: locadorEscolhido, ano })
+        : await prepararInformeRendimentos({ idImovel: imovelEscolhido, idLocador: locadorEscolhido, ano });
 
       let nomeLocatario;
       let documentoLocatario;
@@ -82,8 +106,9 @@ export default function ModalGerarInformeRendimentos({
 
       const contaPadrao = await buscarContaBancariaPadrao();
 
-      const { blob, nomeArquivo } = await baixarInformeRendimentosPdf({
-        idImovel: imovelEscolhido,
+      const baixarPdf = grupoEscolhido ? baixarInformeRendimentosGrupoPdf : baixarInformeRendimentosPdf;
+      const { blob, nomeArquivo } = await baixarPdf({
+        ...(grupoEscolhido ? { idGrupo: grupoEscolhido } : { idImovel: imovelEscolhido }),
         idLocador: locadorEscolhido,
         ano,
         nomeLocador,
@@ -93,7 +118,9 @@ export default function ModalGerarInformeRendimentos({
       });
 
       baixarBlob(blob, nomeArquivo);
-      setInformeGerado(true);
+      // O atalho para "despesas sem comprovante" é de um imóvel; num informe de grupo, só fecha
+      if (grupoEscolhido) onClose();
+      else setInformeGerado(true);
     } catch (erroRequisicao) {
       console.error("Erro ao gerar o informe de rendimentos:", erroRequisicao);
       setErro(mensagemDeErro(erroRequisicao, "Erro ao gerar o informe de rendimentos."));
@@ -156,6 +183,9 @@ export default function ModalGerarInformeRendimentos({
             <option value="">Selecione o imóvel...</option>
             {imoveis.map((imovel) => (
               <option key={imovel.id} value={String(imovel.id)}>{enderecoDoImovel(imovel)}</option>
+            ))}
+            {gruposDoLocador.map((grupo) => (
+              <option key={`grupo-${grupo.id}`} value={`grupo:${grupo.id}`}>Grupo {grupo.nome} (soma das lojas)</option>
             ))}
           </select>
           {imoveis.length === 0 && (

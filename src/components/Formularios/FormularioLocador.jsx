@@ -4,6 +4,7 @@ import Button from "../Button";
 import CampoCpfCnpj from "../CampoCpfCnpj";
 import { api } from "../../services/api";
 import { mensagemDeErro } from "../../utils/erros";
+import { UFS_BRASILEIRAS } from "../../utils/estados";
 
 const InputGroup = ({
   label,
@@ -51,6 +52,8 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
     nome: "",
     cpf: "",
     rg: "",
+    orgaoExpedidor: "",
+    estadoExpedidor: "",
     razaoSocial: "",
     cnpj: "",
     inscricaoEstadual: "",
@@ -74,6 +77,8 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
         nome: initialData.nome || "",
         cpf: initialData.cpf || "",
         rg: initialData.rg || "",
+        orgaoExpedidor: initialData.orgaoExpedidor || "",
+        estadoExpedidor: initialData.estadoExpedidor || "",
         razaoSocial: initialData.razaoSocial || "",
         cnpj: initialData.cnpj || "",
         inscricaoEstadual: initialData.inscricaoEstadual || "",
@@ -150,11 +155,14 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
               nome: formData.nome,
               cpf: formData.cpf,
               rg: formData.rg,
+              // null (e não "") para que apagar o campo na edição limpe o valor salvo.
+              orgaoExpedidor: formData.orgaoExpedidor || null,
+              estadoExpedidor: formData.estadoExpedidor || null,
             }
           : {
               razaoSocial: formData.razaoSocial,
               cnpj: formData.cnpj,
-              inscricaoEstadual: formData.inscricaoEstadual,
+              inscricaoEstadual: formData.inscricaoEstadual || undefined,
             }),
       };
 
@@ -248,6 +256,28 @@ export default function FormularioLocador({ onClose, onSuccess, initialData }) {
                 onChange={handleChange}
                 placeholder="00.000.000-0"
               />
+              <InputGroup
+                label="Órgão expedidor"
+                name="orgaoExpedidor"
+                value={formData.orgaoExpedidor}
+                onChange={handleChange}
+                maxLength={20}
+                placeholder="Ex: SSP"
+              />
+              <div className="flex flex-col">
+                <label className="text-sm font-medium text-gray-700 mb-1">Estado</label>
+                <select
+                  name="estadoExpedidor"
+                  value={formData.estadoExpedidor}
+                  onChange={handleChange}
+                  className="px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-colors"
+                >
+                  <option value="">Selecione</option>
+                  {UFS_BRASILEIRAS.map((uf) => (
+                    <option key={uf} value={uf}>{uf}</option>
+                  ))}
+                </select>
+              </div>
             </>
           ) : (
             <>

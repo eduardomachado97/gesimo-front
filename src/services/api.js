@@ -51,14 +51,16 @@ api.interceptors.request.use((config) => {
 // conseguiu alcançar o servidor a tempo. Essa checagem é só de abertura — falhar rápido e cair no
 // login é o comportamento certo; o refresh usado DURANTE o uso normal (interceptor abaixo) continua
 // com o retry cheio, onde ele realmente ajuda a não derrubar uma sessão em andamento.
-export async function renovarSessao({ tentarNovamente = true } = {}) {
+async function trocarRefreshPorNovoAccessToken({ tentarNovamente = true } = {}) {
   const configDeRetentativa = tentarNovamente ? {} : { 'axios-retry': { retries: 0 }, timeout: 5000 };
 
   if (window.gesimoDesktop) {
     const refreshTokenSalvo = await window.gesimoSessao.lerRefreshToken();
     if (!refreshTokenSalvo) {
       window.gesimoSessao.registrarDiagnostico('renovarSessao(): lerRefreshToken() voltou vazio — sem sessão salva');
-      throw new Error('Nenhuma sessão de longa duração salva.');
+      const semSessao = new Error('Nenhuma sessão de longa duração salva.');
+      semSessao.sessaoEncerrada = true;
+      throw semSessao;
     }
 
     // DIAGNÓSTICO TEMPORÁRIO — achado real: ler()/salvar() do token já se provaram OK num teste
@@ -77,6 +79,10 @@ export async function renovarSessao({ tentarNovamente = true } = {}) {
         `renovarSessao(): POST /auth/refresh FALHOU — status: ${erro?.response?.status ?? '(sem resposta)'}, ` +
           `código: ${erro?.code ?? '-'}, mensagem: ${erro?.message}, backend: ${erro?.response?.data?.message ?? '-'}`,
       );
+      // Recusa definitiva (o servidor não reconhece, venceu ou foi revogado): o token guardado nunca
+      // mais vai servir. Apagá-lo evita reenviá-lo a cada rota aberta, e a próxima tentativa cai direto
+      // em "sem sessão salva", sem rede. Erro de rede/5xx NÃO apaga: o token pode estar perfeito.
+      if (sessaoFoiEncerrada(erro)) await window.gesimoSessao.limparRefreshToken();
       throw erro;
     }
   }
@@ -84,6 +90,33 @@ export async function renovarSessao({ tentarNovamente = true } = {}) {
   const { data } = await api.post('/auth/refresh', undefined, configDeRetentativa);
   setAccessToken(data.access_token);
   return data.access_token;
+}
+
+// O refresh token é de USO ÚNICO (o auth-api o revoga a cada troca e devolve outro). Se duas partes
+// do app renovam ao mesmo tempo — ex.: a rota que acabou de abrir (ProtectedRoute) e requisições
+// que voltaram 401 na mesma janela de tempo — as duas leem o mesmo token; a primeira vence e a
+// segunda recebe 401 de um token já revogado. Antes, esse 401 era tratado como "sessão perdida":
+// limpava a sessão e recarregava a página, e o carregamento seguinte (renovação silenciosa de
+// abertura + Login, que manda quem tem sessão para /dashboard) jogava o usuário no Dashboard em
+// vez de na página que ele clicou. Por isso toda renovação simultânea compartilha UMA só chamada.
+let renovacaoEmAndamento = null;
+
+export function renovarSessao(opcoes) {
+  if (!renovacaoEmAndamento) {
+    renovacaoEmAndamento = trocarRefreshPorNovoAccessToken(opcoes).finally(() => {
+      renovacaoEmAndamento = null;
+    });
+  }
+  return renovacaoEmAndamento;
+}
+
+// Só é o fim da sessão quando o servidor RECUSA o refresh token (401/403: expirou, foi revogado ou
+// nunca existiu) ou quando não há nenhum guardado. Erro de rede, timeout ou 5xx na renovação (ex.:
+// notebook voltando de suspensão com a VPN ainda reconectando) NÃO diz nada sobre a sessão: o
+// usuário continua logado e a próxima tentativa pode funcionar.
+export function sessaoFoiEncerrada(erroDaRenovacao) {
+  const status = erroDaRenovacao?.response?.status;
+  return erroDaRenovacao?.sessaoEncerrada === true || status === 401 || status === 403;
 }
 
 // Revoga a sessão de 15 dias no auth-api e limpa o estado local. Nunca lança: mesmo que o backend
@@ -132,8 +165,15 @@ api.interceptors.response.use(
         const novoToken = await renovarSessao();
         requisicaoOriginal.headers.Authorization = `Bearer ${novoToken}`;
         return api(requisicaoOriginal);
-      } catch {
+      } catch (erroDaRenovacao) {
+        // Falha transitória (rede/5xx): mantém a sessão e o usuário na tela em que está; só esta
+        // requisição falha, e ele pode tentar de novo.
+        if (!sessaoFoiEncerrada(erroDaRenovacao)) return Promise.reject(erro);
+
         // Sessão de 15 dias também expirou/foi revogada — não há como renovar; encerra de vez.
+        window.gesimoSessao?.registrarDiagnostico(
+          `interceptor: sessão encerrada ao renovar após 401 em ${requisicaoOriginal?.method?.toUpperCase()} ${requisicaoOriginal?.url} — voltando ao login`,
+        );
         limparSessao();
         // Dentro do Electron (HashRouter, ver App.jsx) o app roda via file:// — "href = '/'" sairia
         // do documento carregado e tentaria abrir a raiz do disco (mesma classe de tela em branco

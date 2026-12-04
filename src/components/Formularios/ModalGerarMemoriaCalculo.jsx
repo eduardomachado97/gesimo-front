@@ -12,6 +12,7 @@ import {
 import { criarDespesa } from "../../services/despesas";
 import { listarContasBancarias, buscarContaBancariaPadrao } from "../../services/contaBancaria";
 import { nomeDoLocador, tipoPessoaDoLocador } from "../../utils/posse";
+import { AVISO_LOCATARIO_PJ, SITUACAO_LOCATARIO, descobrirSituacaoDosLocatarios, mensagemDeBloqueioDoLocatario } from "../../utils/locatarioPessoaJuridica";
 import { formatarMoeda, formatarData, paraNumero } from "../../utils/formatacao";
 import { mensagemDeErro } from "../../utils/erros";
 import { baixarBlob } from "../../utils/download";
@@ -27,6 +28,8 @@ import {
   novaDespesaExtraVazia,
   novoAjusteManualVazio,
   TIPOS_DESPESA,
+  TIPOS_DESPESA_EXTRA,
+  ehAluguelDoMesDaMemoria,
 } from "../../utils/memoriaCalculo";
 
 const classeInput = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none";
@@ -47,6 +50,8 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
   const [errosValidacao, setErrosValidacao] = useState([]);
   const [erroGeracao, setErroGeracao] = useState(null);
   const [avisoTabelaIrAusente, setAvisoTabelaIrAusente] = useState(false);
+  // Locatário PJ retém o IRRF e deposita o total já abatido (ver utils/locatarioPessoaJuridica.js)
+  const [situacaoLocatario, setSituacaoLocatario] = useState(null);
 
   // Contas bancárias: carregadas uma vez (não dependem do mês escolhido)
   useEffect(() => {
@@ -69,6 +74,9 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
         if (meuToken !== tokenCarregamento.current) return null;
 
         setPreparacao(dados);
+        descobrirSituacaoDosLocatarios([dados.contratoAtivo?.idLocatario]).then((situacao) => {
+          if (meuToken === tokenCarregamento.current) setSituacaoLocatario(situacao);
+        });
         if (resetarEstado) {
           setEstado(estadoInicial(dados));
           setMostrarFormReajuste(false);
@@ -155,17 +163,11 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
   const alternarDespesaExistente = (despesa, marcada) => {
     setEstado((atual) => {
       const despesasSelecionadas = { ...atual.despesasSelecionadas };
-      if (marcada) despesasSelecionadas[despesa.id] = { aplicacao: "RATEIO", idLocadorEspecifico: "" };
+      if (marcada) despesasSelecionadas[despesa.id] = true;
       else delete despesasSelecionadas[despesa.id];
       return { ...atual, despesasSelecionadas };
     });
   };
-
-  const atualizarDespesaExistente = (idDespesa, campos) =>
-    setEstado((atual) => ({
-      ...atual,
-      despesasSelecionadas: { ...atual.despesasSelecionadas, [idDespesa]: { ...atual.despesasSelecionadas[idDespesa], ...campos } },
-    }));
 
   const adicionarDespesaNova = () => atualizarEstado("despesasNovas", [...estado.despesasNovas, novaDespesaExtraVazia()]);
   const removerDespesaNova = (indice) => atualizarEstado("despesasNovas", estado.despesasNovas.filter((_, i) => i !== indice));
@@ -267,11 +269,25 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
       return;
     }
 
+    const bloqueio = mensagemDeBloqueioDoLocatario(situacaoLocatario);
+    if (bloqueio) {
+      setErrosValidacao([bloqueio]);
+      return;
+    }
+
     setErrosValidacao([]);
     setErroGeracao(null);
     setGerando(true);
     try {
-      const payload = montarPayload({ idImovel: imovelId, anoMes, proprietariosComNome, estado });
+      const payload = montarPayload({
+        idImovel: imovelId,
+        anoMes,
+        proprietariosComNome,
+        estado,
+        // Sem isso o backend devolve a memória já gravada (idempotência) e o usuário recebe a versão antiga.
+        regerar: Boolean(preparacao?.gerandoNovaVersao),
+        locatarioPessoaJuridica: situacaoLocatario === SITUACAO_LOCATARIO.PJ,
+      });
       const memoria = await gerarMemoriaCalculo(payload);
       const { blob, nomeArquivo } = await baixarMemoriaCalculoExcel(memoria.id);
       baixarBlob(blob, nomeArquivo);
@@ -327,6 +343,13 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
         </div>
       )}
 
+      {contratoAtivo?.compartilhado && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          Este imóvel está num contrato compartilhado por mais de um imóvel, com um aluguel só. Gerá-la por imóvel cobraria
+          esse aluguel mais de uma vez: use a <strong>Memória de cálculo</strong> na página do grupo.
+        </div>
+      )}
+
       {contratoAtivo && memoriaExistente && (
         <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 space-y-3">
           <p className="text-sm text-brand-800">
@@ -335,7 +358,7 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
             {new Date(memoriaExistente.criadoEm).toLocaleString("pt-BR")}.
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" type="button" onClick={() => setPreparacao((atual) => ({ ...atual, memoriaExistente: null }))}>
+            <Button variant="secondary" type="button" onClick={() => setPreparacao((atual) => ({ ...atual, memoriaExistente: null, gerandoNovaVersao: true }))}>
               Gerar uma nova versão
             </Button>
             <Button variant="primary" icon={Download} type="button" onClick={baixarExistente} disabled={gerando}>
@@ -345,7 +368,7 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
         </div>
       )}
 
-      {contratoAtivo && !memoriaExistente && (
+      {contratoAtivo && !contratoAtivo.compartilhado && !memoriaExistente && (
         <>
           {estaNoMesDeReajuste(contratoAtivo.dataReajuste, anoMes) && (
             mostrarFormReajuste ? (
@@ -402,20 +425,26 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
           </section>
 
           <section>
-            <h3 className="text-sm font-bold text-gray-900 mb-3 border-b pb-2">Despesas em aberto deste imóvel</h3>
+            <h3 className="text-sm font-bold text-gray-900 mb-1 border-b pb-2">Despesas em aberto deste imóvel</h3>
+            <p className="mb-3 text-xs text-gray-400">
+              O locatário faz um único depósito, integral, na conta de depósito escolhida. Cada despesa marcada é
+              somada ao total e, na memória, aparece dividida entre os proprietários apenas como demonstrativo.
+            </p>
             {despesasEmAberto.length === 0 ? (
               <p className="text-sm text-gray-400 italic">Nenhuma despesa em aberto para este imóvel.</p>
             ) : (
               <div className="space-y-2">
                 {despesasEmAberto.map((despesa) => {
-                  const marcada = Boolean(estado?.despesasSelecionadas[despesa.id]);
-                  const selecao = estado?.despesasSelecionadas[despesa.id];
+                  // O aluguel deste mês já está no cálculo (valor do contrato): não pode ser marcado de novo.
+                  const jaIncluida = ehAluguelDoMesDaMemoria(despesa, anoMes);
+                  const marcada = jaIncluida || Boolean(estado?.despesasSelecionadas[despesa.id]);
                   return (
                     <div key={despesa.id} className="border border-gray-100 rounded-lg p-3">
-                      <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <label className={`flex flex-wrap items-center gap-2 text-sm ${jaIncluida ? "cursor-default" : "cursor-pointer"}`}>
                         <input
                           type="checkbox"
                           checked={marcada}
+                          disabled={jaIncluida}
                           onChange={(e) => alternarDespesaExistente(despesa, e.target.checked)}
                         />
                         <span className="font-medium text-gray-900">{despesa.descricao}</span>
@@ -423,40 +452,18 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
                         <span className="ml-auto font-medium text-gray-900">{formatarMoeda(despesa.valor)}</span>
                         <span className="text-xs text-gray-400">venc. {formatarData(despesa.dataVencimento)}</span>
                       </label>
-
-                      {marcada && (
-                        <div className="mt-2 pl-6 flex flex-wrap items-center gap-3 text-sm">
-                          <label className="flex items-center gap-1.5">
-                            <input
-                              type="radio"
-                              name={`aplicacao-${despesa.id}`}
-                              checked={selecao.aplicacao === "RATEIO"}
-                              onChange={() => atualizarDespesaExistente(despesa.id, { aplicacao: "RATEIO" })}
-                            />
-                            Ratear entre todos
-                          </label>
-                          <label className="flex items-center gap-1.5">
-                            <input
-                              type="radio"
-                              name={`aplicacao-${despesa.id}`}
-                              checked={selecao.aplicacao === "LOCADOR_ESPECIFICO"}
-                              onChange={() => atualizarDespesaExistente(despesa.id, { aplicacao: "LOCADOR_ESPECIFICO" })}
-                            />
-                            Reembolsar integralmente a
-                          </label>
-                          {selecao.aplicacao === "LOCADOR_ESPECIFICO" && (
-                            <select
-                              value={selecao.idLocadorEspecifico}
-                              onChange={(e) => atualizarDespesaExistente(despesa.id, { idLocadorEspecifico: e.target.value })}
-                              className="text-sm border border-gray-300 rounded-md px-2 py-1 bg-white"
-                            >
-                              <option value="">Selecione...</option>
-                              {proprietariosComNome.map((p) => (
-                                <option key={p.idLocador} value={p.idLocador}>{p.nome}</option>
-                              ))}
-                            </select>
-                          )}
-                        </div>
+                      {jaIncluida && (
+                        <p className="mt-1 pl-6 text-xs text-emerald-700">
+                          Já incluída: é o aluguel deste mês. O valor e o nome desta despesa são os usados na memória.
+                        </p>
+                      )}
+                      {jaIncluida && Number(despesa.valor) !== Number(contratoAtivo.valorAluguel) && (
+                        <p className="mt-1 pl-6 text-xs text-amber-700">
+                          Atenção: o contrato está com {formatarMoeda(contratoAtivo.valorAluguel)}, diferente desta despesa.
+                          {estado?.reajuste
+                            ? " Como o reajuste está sendo aplicado agora, vale o valor do contrato."
+                            : " A memória usa o valor da despesa; se ele estiver errado, corrija-o em Despesas do imóvel."}
+                        </p>
                       )}
                     </div>
                   );
@@ -481,7 +488,7 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
                       onChange={(e) => atualizarDespesaNova(indice, { tipo: e.target.value })}
                       className="text-sm border border-gray-300 rounded-md px-2 py-1.5 bg-white"
                     >
-                      {TIPOS_DESPESA.map((t) => (
+                      {TIPOS_DESPESA_EXTRA.map((t) => (
                         <option key={t.value} value={t.value}>{t.label}</option>
                       ))}
                     </select>
@@ -501,26 +508,6 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
                       onChange={(e) => atualizarDespesaNova(indice, { dataVencimento: e.target.value })}
                       className="text-sm border border-gray-300 rounded-md px-2 py-1.5"
                     />
-                    <label className="flex items-center gap-1.5 text-sm">
-                      <input type="radio" checked={despesa.aplicacao === "RATEIO"} onChange={() => atualizarDespesaNova(indice, { aplicacao: "RATEIO" })} />
-                      Ratear
-                    </label>
-                    <label className="flex items-center gap-1.5 text-sm">
-                      <input type="radio" checked={despesa.aplicacao === "LOCADOR_ESPECIFICO"} onChange={() => atualizarDespesaNova(indice, { aplicacao: "LOCADOR_ESPECIFICO" })} />
-                      Reembolsar a
-                    </label>
-                    {despesa.aplicacao === "LOCADOR_ESPECIFICO" && (
-                      <select
-                        value={despesa.idLocadorEspecifico}
-                        onChange={(e) => atualizarDespesaNova(indice, { idLocadorEspecifico: e.target.value })}
-                        className="text-sm border border-gray-300 rounded-md px-2 py-1 bg-white"
-                      >
-                        <option value="">Selecione...</option>
-                        {proprietariosComNome.map((p) => (
-                          <option key={p.idLocador} value={p.idLocador}>{p.nome}</option>
-                        ))}
-                      </select>
-                    )}
                     <button type="button" onClick={() => removerDespesaNova(indice)} className="ml-auto p-1 text-gray-400 hover:text-red-500">
                       <Trash2 size={16} />
                     </button>
@@ -538,42 +525,36 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
           </section>
 
           <section>
-            <div className="flex items-center justify-between mb-3 border-b pb-2">
-              <h3 className="text-sm font-bold text-gray-900">Ajuste manual (acréscimo/desconto pontual)</h3>
+            <div className="flex items-center justify-between mb-1 border-b pb-2">
+              <h3 className="text-sm font-bold text-gray-900">Abatimentos e acréscimos</h3>
               <button type="button" onClick={adicionarAjuste} className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-800">
                 <Plus size={16} /> Adicionar
               </button>
             </div>
+            <p className="mb-3 text-xs text-gray-400">
+              Um abatimento reduz o total a depositar; um acréscimo aumenta. Aparece como uma linha na memória
+              (o abatimento com sinal de menos), dividido entre os proprietários apenas como demonstrativo.
+            </p>
             <div className="space-y-2">
               {estado?.ajustesManuais.map((ajuste, indice) => (
-                <div key={indice} className="grid grid-cols-1 md:grid-cols-5 gap-2 items-center border border-gray-100 rounded-lg p-3">
-                  <select
-                    value={ajuste.idLocador}
-                    onChange={(e) => atualizarAjuste(indice, { idLocador: e.target.value })}
-                    className="text-sm border border-gray-300 rounded-md px-2 py-1.5 bg-white"
-                  >
-                    <option value="">Proprietário...</option>
-                    {proprietariosComNome.map((p) => (
-                      <option key={p.idLocador} value={p.idLocador}>{p.nome}</option>
-                    ))}
-                  </select>
+                <div key={indice} className="grid grid-cols-1 md:grid-cols-4 gap-2 items-center border border-gray-100 rounded-lg p-3">
                   <select
                     value={ajuste.tipo}
                     onChange={(e) => atualizarAjuste(indice, { tipo: e.target.value })}
                     className="text-sm border border-gray-300 rounded-md px-2 py-1.5 bg-white"
                   >
-                    <option value="DESCONTO">Desconto</option>
+                    <option value="DESCONTO">Abatimento (desconto)</option>
                     <option value="ACRESCIMO">Acréscimo</option>
                   </select>
                   <input
                     type="text"
-                    placeholder="Descrição"
+                    placeholder="Descrição (ex.: abatimento por reparo)"
                     value={ajuste.descricao}
                     onChange={(e) => atualizarAjuste(indice, { descricao: e.target.value })}
                     className="text-sm border border-gray-300 rounded-md px-2 py-1.5"
                   />
                   <CampoDecimal prefixo="R$" placeholder="0,00" value={ajuste.valor} onChange={(v) => atualizarAjuste(indice, { valor: v })} className="text-sm" />
-                  <button type="button" onClick={() => removerAjuste(indice)} className="justify-self-end p-1 text-gray-400 hover:text-red-500">
+                  <button type="button" onClick={() => removerAjuste(indice)} className="justify-self-end p-1 text-gray-400 hover:text-red-500" title="Remover">
                     <Trash2 size={16} />
                   </button>
                 </div>
@@ -615,6 +596,13 @@ const ModalGerarMemoriaCalculo = forwardRef(function ModalGerarMemoriaCalculo({ 
           {erroGeracao && (
             <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 whitespace-pre-line">
               {erroGeracao}
+            </div>
+          )}
+
+          {situacaoLocatario === SITUACAO_LOCATARIO.PJ && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 flex items-start gap-2 text-sm text-blue-900">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              {AVISO_LOCATARIO_PJ}
             </div>
           )}
 

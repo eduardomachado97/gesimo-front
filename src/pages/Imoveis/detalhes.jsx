@@ -1,6 +1,7 @@
+import DespesasDoRepasse from "../../components/DespesasDoRepasse";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { FileText, FileWarning, Edit, MapPin, ArrowLeft, Trash2, AlertCircle, AlertTriangle, CheckCircle2, UserPlus, Calculator, Download, Banknote, Pencil, ShieldAlert, RotateCcw } from "lucide-react";
+import { FileText, FileWarning, Edit, MapPin, ArrowLeft, Trash2, AlertCircle, AlertTriangle, CheckCircle2, UserPlus, Calculator, Download, Banknote, Pencil, ShieldAlert, RotateCcw, Plus, ChevronRight, ChevronDown, History, Layers } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Header from "../../components/Header";
 import Badge from "../../components/Badge";
@@ -8,10 +9,11 @@ import Button from "../../components/Button";
 import ModalContainer from "../../components/ModalContainer";
 import FormularioEdicaoImovel from "../../components/Formularios/FormularioEdicaoImovel";
 import FormularioContrato from "../../components/Formularios/FormularioContrato";
+import FormularioCoLocatario from "../../components/Formularios/FormularioCoLocatario";
 import FormularioDespesa from "../../components/Formularios/FormularioDespesas";
 import FormularioLiquidarDespesa from "../../components/Formularios/FormularioLiquidarDespesa";
 import ModalExcluirDespesa from "../../components/Formularios/ModalExcluirDespesa";
-import ModalEditarCompetencia from "../../components/Formularios/ModalEditarCompetencia";
+import ModalEditarDespesa from "../../components/Formularios/ModalEditarDespesa";
 import EditorPosseImovel from "../../components/Formularios/EditorPosseImovel";
 import ModalGerarMemoriaCalculo from "../../components/Formularios/ModalGerarMemoriaCalculo";
 import ModalGerarInformeRendimentos from "../../components/Formularios/ModalGerarInformeRendimentos";
@@ -21,7 +23,9 @@ import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { listarDespesasDoImovel } from "../../services/memoriaCalculo";
 import { excluirDespesa, baixarComprovanteDespesa } from "../../services/despesas";
-import { baixarArquivoContrato } from "../../services/contratos";
+import { baixarArquivoContrato, baixarArquivoAditivo, apagarContrato, apagarContratoDefinitivo, reativarContrato, apagarAditivo, apagarAditivoDefinitivo } from "../../services/contratos";
+import MenuAcoes from "../../components/MenuAcoes";
+import FormularioAditivo from "../../components/Formularios/FormularioAditivo";
 import { listarRepasses, excluirRepasse, excluirRepasseDefinitivo, baixarComprovanteRepasse } from "../../services/repasses";
 import { isAdmin } from "../../utils/auth";
 import { baixarBlob } from "../../utils/download";
@@ -34,7 +38,7 @@ import {
   nomeDoLocador,
   nomeDoLocatario,
   proprietariosParaEstado,
-  separarRuaEComplemento,
+  ruaEComplementoDoEndereco,
   somaPosse,
 } from "../../utils/posse";
 
@@ -42,6 +46,11 @@ import {
 // ainda em aberto, paga (quitada) ou paga mas sem comprovante anexado (a mesma noção de "quitada"
 // usada no resto da tela). O período filtra pela data de VENCIMENTO, não pela data de pagamento.
 const FILTRO_DESPESAS_VAZIO = { dataDe: "", dataAte: "", tipo: "", situacao: "" };
+
+// Todos os locatários de um contrato: o principal primeiro, depois os co-locatários.
+function idsDosLocatarios(contrato) {
+  return [String(contrato.idLocatario), ...(contrato.locatariosAdicionais ?? []).map(String)];
+}
 
 export default function DetalhesImovel() {
   const { id } = useParams();
@@ -54,6 +63,15 @@ export default function DetalhesImovel() {
   const [abaAtiva, setAbaAtiva] = useState(location.state?.abaInicial || "visao-geral");
   const [modalEdicaoAberto, setModalEdicaoAberto] = useState(isEditInit);
   const [modalContratoAberto, setModalContratoAberto] = useState(false);
+  // Segundo (terceiro...) locatário do mesmo contrato: abre o modal de vínculo em vez do de novo contrato.
+  const [modalCoLocatarioAberto, setModalCoLocatarioAberto] = useState(false);
+  // Contrato que está recebendo um aditivo (abre o modal de aditivo) e IDs dos contratos cuja linha
+  // de aditivos está expandida na tabela.
+  const [contratoParaAditivo, setContratoParaAditivo] = useState(null);
+  const [aditivoEmEdicao, setAditivoEmEdicao] = useState(null);
+  // ADMIN pode alternar a aba de contratos para a lista dos contratos apagados (exclusão lógica).
+  const [mostrarContratosApagados, setMostrarContratosApagados] = useState(false);
+  const [idsContratosExpandidos, setIdsContratosExpandidos] = useState([]);
   const [modalDespesaAberto, setModalDespesaAberto] = useState(false);
   const [modalPosseAberto, setModalPosseAberto] = useState(false);
   const [modalMemoriaAberto, setModalMemoriaAberto] = useState(false);
@@ -66,7 +84,7 @@ export default function DetalhesImovel() {
   const [filtroDespesas, setFiltroDespesas] = useState({ ...FILTRO_DESPESAS_VAZIO, ...location.state?.filtroInicial });
   const [despesaEmLiquidacao, setDespesaEmLiquidacao] = useState(null);
   const [despesaParaExcluir, setDespesaParaExcluir] = useState(null);
-  const [despesaEditandoCompetencia, setDespesaEditandoCompetencia] = useState(null);
+  const [despesaEmEdicao, setDespesaEmEdicao] = useState(null);
   const [excluindoDespesa, setExcluindoDespesa] = useState(false);
   const [repassesImovel, setRepassesImovel] = useState([]);
   const [carregandoRepassesImovel, setCarregandoRepassesImovel] = useState(true);
@@ -118,23 +136,21 @@ export default function DetalhesImovel() {
     if (id) carregarDetalhes();
   }, [id]);
 
-  useEffect(() => {
-    const carregarContratos = async () => {
-      try {
-        const token = localStorage.getItem("@gesimo:token");
-        const resposta = await api.get("/imoveis/contratos", {
-          headers: { Authorization: `Bearer ${token}` },
-          params: { idImovel: id },
-        });
-        const dados = resposta.data.data || resposta.data || [];
-        setContratos(Array.isArray(dados) ? dados : []);
-      } catch (erro) {
-        console.error("Erro ao carregar contratos do imóvel:", erro);
-      }
-    };
+  const carregarContratos = useCallback(async () => {
+    try {
+      const resposta = await api.get("/imoveis/contratos", {
+        params: { idImovel: id, ...(mostrarContratosApagados && { status: "INATIVO" }) },
+      });
+      const dados = resposta.data.data || resposta.data || [];
+      setContratos(Array.isArray(dados) ? dados : []);
+    } catch (erro) {
+      console.error("Erro ao carregar contratos do imóvel:", erro);
+    }
+  }, [id, mostrarContratosApagados]);
 
+  useEffect(() => {
     if (id) carregarContratos();
-  }, [id]);
+  }, [id, carregarContratos]);
 
   const recarregarDespesas = () => {
     if (!id) return;
@@ -225,7 +241,7 @@ export default function DetalhesImovel() {
         ...contratos.map((c) => String(c.idLocador)),
       ]),
     ];
-    const idsLocatarios = [...new Set(contratos.map((c) => String(c.idLocatario)))];
+    const idsLocatarios = [...new Set(contratos.flatMap((c) => idsDosLocatarios(c)))];
 
     const buscarNomes = async (ids, rota, obterNome) => {
       const pares = await Promise.all(
@@ -261,6 +277,18 @@ export default function DetalhesImovel() {
   const abrirEdicaoContrato = (contrato) => {
     setContratoEmEdicao(contrato);
     setModalContratoAberto(true);
+  };
+
+  const handleDesvincularLocatario = async (contrato, idLocatario) => {
+    if (!window.confirm(`Desvincular ${nomeLocatario(idLocatario)} deste contrato?`)) return;
+
+    try {
+      await api.delete(`/imoveis/contratos/${contrato.id}/locatarios/${idLocatario}`);
+      await carregarContratos();
+    } catch (erro) {
+      console.error("Erro ao desvincular o locatário:", erro);
+      alert(mensagemDeErro(erro, "Erro ao desvincular o locatário."));
+    }
   };
 
   const handleDelete = async () => {
@@ -323,6 +351,93 @@ export default function DetalhesImovel() {
     }
   };
 
+  const alternarAditivosDoContrato = (idContrato) => {
+    setIdsContratosExpandidos((idsAtuais) =>
+      idsAtuais.includes(idContrato) ? idsAtuais.filter((idAtual) => idAtual !== idContrato) : [...idsAtuais, idContrato],
+    );
+  };
+
+  const handleBaixarAditivo = async (contrato, aditivo) => {
+    try {
+      const { blob, nomeArquivo } = await baixarArquivoAditivo(contrato.id, aditivo.id);
+      baixarBlob(blob, nomeArquivo);
+    } catch (erro) {
+      console.error("Erro ao baixar o arquivo do aditivo:", erro);
+      alert(mensagemDeErro(erro, "Erro ao baixar o arquivo do aditivo."));
+    }
+  };
+
+  const abrirCadastroDeAditivo = (contrato) => {
+    setAditivoEmEdicao(null);
+    setContratoParaAditivo(contrato);
+  };
+
+  const abrirEdicaoDeAditivo = (contrato, aditivo) => {
+    setAditivoEmEdicao(aditivo);
+    setContratoParaAditivo(contrato);
+  };
+
+  const fecharModalDeAditivo = () => {
+    setContratoParaAditivo(null);
+    setAditivoEmEdicao(null);
+  };
+
+  const handleAditivoSalvo = (contrato) => {
+    fecharModalDeAditivo();
+    // Abre a linha de aditivos já mostrando o aditivo salvo.
+    setIdsContratosExpandidos((idsAtuais) => (idsAtuais.includes(contrato.id) ? idsAtuais : [...idsAtuais, contrato.id]));
+    carregarContratos(); // uma prorrogação muda o "Fim" do contrato, então a tabela inteira é recarregada
+  };
+
+  // Executa uma exclusão já confirmada e recarrega os contratos (a vigência do contrato pode mudar
+  // ao apagar uma prorrogação, e apagar um contrato muda o status do imóvel).
+  const executarExclusao = async (confirmacao, acao, mensagemDeFalha) => {
+    if (!window.confirm(confirmacao)) return;
+
+    try {
+      await acao();
+      await carregarContratos();
+    } catch (erro) {
+      console.error(mensagemDeFalha, erro);
+      alert(mensagemDeErro(erro, mensagemDeFalha));
+    }
+  };
+
+  const handleApagarContrato = (contrato) =>
+    executarExclusao(
+      "Deseja realmente apagar este contrato? Ele deixará de aparecer na lista e o imóvel voltará a ficar disponível.",
+      () => apagarContrato(contrato.id),
+      "Erro ao apagar o contrato.",
+    );
+
+  const handleReativarContrato = (contrato) =>
+    executarExclusao(
+      "Reativar este contrato? Ele voltará ao status que tinha antes de ser apagado (se era ativo, o imóvel volta a ficar alugado).",
+      () => reativarContrato(contrato.id),
+      "Erro ao reativar o contrato.",
+    );
+
+  const handleApagarContratoDefinitivo = (contrato) =>
+    executarExclusao(
+      "ATENÇÃO: Deseja apagar este contrato PERMANENTEMENTE, junto com seus aditivos e despesas? Esta ação não pode ser desfeita.",
+      () => apagarContratoDefinitivo(contrato.id),
+      "Erro ao apagar o contrato permanentemente.",
+    );
+
+  const handleApagarAditivo = (contrato, aditivo) =>
+    executarExclusao(
+      "Deseja realmente apagar este aditivo?",
+      () => apagarAditivo(contrato.id, aditivo.id),
+      "Erro ao apagar o aditivo.",
+    );
+
+  const handleApagarAditivoDefinitivo = (contrato, aditivo) =>
+    executarExclusao(
+      "ATENÇÃO: Deseja apagar este aditivo PERMANENTEMENTE? Esta ação não pode ser desfeita.",
+      () => apagarAditivoDefinitivo(contrato.id, aditivo.id),
+      "Erro ao apagar o aditivo permanentemente.",
+    );
+
   const handleBaixarComprovante = async (despesa) => {
     try {
       const { blob, nomeArquivo } = await baixarComprovanteDespesa(despesa.id);
@@ -349,9 +464,7 @@ export default function DetalhesImovel() {
   const proprietarios = imovel.propriedadeimovel || [];
   const totalPosse = somaPosse(proprietarios);
   const contratoAtivo = contratos.find((c) => c.status === "ATIVO");
-  // O complemento vem embutido dentro de "rua" (ver utils/posse.js) — separa pra montar "Rua,
-  // Número - Complemento" na ordem certa, em vez de "Rua - Complemento, Número".
-  const { rua: ruaImovel, complemento: complementoImovel } = separarRuaEComplemento(imovel.endereco?.rua);
+  const { rua: ruaImovel, complemento: complementoImovel } = ruaEComplementoDoEndereco(imovel.endereco);
 
   const filtrosDespesasAtivos = Object.values(filtroDespesas).some((valor) => valor !== "");
   const despesasFiltradas = despesasImovel.filter((despesa) => {
@@ -375,12 +488,29 @@ export default function DetalhesImovel() {
   // DISPONIVEL" bloqueava o fluxo de forma pouco intuitiva — um imóvel marcado como ALUGADO no
   // próprio cadastro (sem contrato nenhum ainda) ficava sem jeito de vincular um locatário. O que
   // realmente importa é se já existe um contratoAtivo de verdade, não a flag de status do imóvel.
+  // Com contrato ATIVO, o botão passa a vincular um locatário ADICIONAL a esse contrato (contratos
+  // alugados por mais de uma pessoa) em vez de ficar bloqueado.
   let motivoSemLocatario = "";
   if (proprietarios.length === 0) {
     motivoSemLocatario = "Vincule ao menos um locador proprietário antes de vincular um locatário.";
-  } else if (contratoAtivo) {
-    motivoSemLocatario = "Este imóvel já tem um contrato de locação ativo.";
   }
+
+  const idsLocatariosDoContratoAtivo = contratoAtivo ? idsDosLocatarios(contratoAtivo) : [];
+  const resumoLocatarios =
+    idsLocatariosDoContratoAtivo.length === 0
+      ? "Não vinculado"
+      : idsLocatariosDoContratoAtivo.length === 1
+        ? nomeLocatario(idsLocatariosDoContratoAtivo[0])
+        : `${nomeLocatario(idsLocatariosDoContratoAtivo[0])} +${idsLocatariosDoContratoAtivo.length - 1}`;
+
+  const abrirVinculoDeLocatario = () => {
+    setContratoEmEdicao(null);
+    if (contratoAtivo) {
+      setModalCoLocatarioAberto(true);
+    } else {
+      setModalContratoAberto(true);
+    }
+  };
 
   const resumoLocadores =
     proprietarios.length === 0
@@ -417,10 +547,10 @@ export default function DetalhesImovel() {
         nome={nomeUsuario}
       />
 
-      <div className="flex-1 flex flex-col overflow-y-auto">
+      <div className="min-w-0 flex-1 flex flex-col overflow-y-auto">
         <Header nome={nomeUsuario} />
 
-        <main className="p-8 max-w-7xl mx-auto w-full flex-1">
+        <main className="p-4 sm:p-6 xl:p-8 max-w-7xl mx-auto w-full flex-1">
           <Breadcrumbs
             itens={[ITEM_DASHBOARD, { label: "Imóveis", path: "/imoveis" }, { label: enderecoDoImovel(imovel) }]}
           />
@@ -454,6 +584,11 @@ export default function DetalhesImovel() {
                 </div>
               </div>
               <div className="flex flex-wrap justify-end gap-3">
+                {imovel.idGrupo && (
+                  <Button variant="outline" icon={Layers} onClick={() => navigate(`/imoveis/grupos/${imovel.idGrupo}`)}>
+                    Ver grupo de imóveis
+                  </Button>
+                )}
                 <Button variant="outline" icon={Calculator} onClick={() => setModalMemoriaAberto(true)}>
                   Gerar Memória de Cálculo
                 </Button>
@@ -480,7 +615,7 @@ export default function DetalhesImovel() {
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-8 pt-6 border-t border-gray-100">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 xl:gap-8 pt-6 border-t border-gray-100">
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-500">Tipo</span>
@@ -503,21 +638,25 @@ export default function DetalhesImovel() {
                 <div className="flex justify-between">
                   <span className="text-gray-500">Locatário</span>
                   <span className="font-medium text-gray-900">
-                    {contratoAtivo ? nomeLocatario(contratoAtivo.idLocatario) : "Não vinculado"}
+                    {resumoLocatarios}
                   </span>
                 </div>
               </div>
               <div className="space-y-3 text-sm bg-gray-50 p-4 rounded-xl">
                 <div className="flex justify-between">
                   <span className="text-gray-500">Insc. Bombeiros</span>
-                  <span className="font-medium text-gray-900">
-                    {imovel.inscricaoBombeiro || "N/A"}
+                  <span className="font-medium text-gray-900 text-right">
+                    {imovel.inscricoesBombeiro?.length > 0
+                      ? imovel.inscricoesBombeiro.join(", ")
+                      : "N/A"}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Insc. IPTU</span>
-                  <span className="font-medium text-gray-900">
-                    {imovel.inscricaoIPTU || "N/A"}
+                  <span className="font-medium text-gray-900 text-right">
+                    {imovel.inscricoesIPTU?.length > 0
+                      ? imovel.inscricoesIPTU.join(", ")
+                      : "N/A"}
                   </span>
                 </div>
               </div>
@@ -614,10 +753,7 @@ export default function DetalhesImovel() {
                       variant="primary"
                       icon={UserPlus}
                       disabled={Boolean(motivoSemLocatario)}
-                      onClick={() => {
-                        setContratoEmEdicao(null);
-                        setModalContratoAberto(true);
-                      }}
+                      onClick={abrirVinculoDeLocatario}
                     >
                       Vincular locatário
                     </Button>
@@ -630,15 +766,28 @@ export default function DetalhesImovel() {
 
                 {contratoAtivo ? (
                   <div className="space-y-3 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Locatário</span>
-                      <button
-                        onClick={() => navigate(`/locatarios/${contratoAtivo.idLocatario}`)}
-                        className="text-brand-600 hover:text-brand-800 font-medium"
-                      >
-                        {nomeLocatario(contratoAtivo.idLocatario)}
-                      </button>
-                    </div>
+                    {idsLocatariosDoContratoAtivo.map((idLocatario, indice) => (
+                      <div key={idLocatario} className="flex justify-between items-center">
+                        <span className="text-gray-500">{indice === 0 ? "Locatário" : "Co-locatário"}</span>
+                        <span className="flex items-center gap-3">
+                          <button
+                            onClick={() => navigate(`/locatarios/${idLocatario}`)}
+                            className="text-brand-600 hover:text-brand-800 font-medium"
+                          >
+                            {nomeLocatario(idLocatario)}
+                          </button>
+                          {indice > 0 && (
+                            <button
+                              onClick={() => handleDesvincularLocatario(contratoAtivo, idLocatario)}
+                              className="text-red-600 hover:text-red-800 text-xs font-medium"
+                              title="Desvincular este locatário do contrato"
+                            >
+                              Remover
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                    ))}
                     <div className="flex justify-between">
                       <span className="text-gray-500">Locador do contrato</span>
                       <span className="font-medium text-gray-900">
@@ -677,17 +826,30 @@ export default function DetalhesImovel() {
                 <div className="flex-1 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                   <div className="flex justify-between items-center mb-6">
                     <h2 className="text-lg font-semibold text-gray-900">
-                      Contratos Ativos
+                      {mostrarContratosApagados ? "Contratos Apagados" : "Contratos Ativos"}
                     </h2>
-                    <Button
-                      variant="primary"
-                      onClick={() => setModalContratoAberto(true)}
-                    >
-                      + Novo Contrato
-                    </Button>
+                    <div className="flex items-center gap-3">
+                      {isAdmin() && (
+                        <Button
+                          variant={mostrarContratosApagados ? "primary" : "outline"}
+                          icon={mostrarContratosApagados ? FileText : History}
+                          onClick={() => setMostrarContratosApagados((atual) => !atual)}
+                        >
+                          {mostrarContratosApagados ? "Ver contratos ativos" : "Ver contratos apagados"}
+                        </Button>
+                      )}
+                      {!mostrarContratosApagados && (
+                        <Button
+                          variant="primary"
+                          onClick={() => setModalContratoAberto(true)}
+                        >
+                          + Novo Contrato
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="overflow-x-auto">
+                  <div className="overflow-visible">
                     <table className="w-full text-sm text-left">
                       <thead className="text-xs text-gray-500 uppercase bg-gray-50/50 border-b border-gray-100">
                         <tr>
@@ -713,19 +875,52 @@ export default function DetalhesImovel() {
                             </td>
                           </tr>
                         ) : (
-                          contratos.map((contrato) => (
-                            <tr
-                              key={contrato.id}
-                              className="hover:bg-gray-50/50 transition-colors group"
-                            >
+                          contratos.map((contrato) => {
+                            const aditivos = contrato.aditivos ?? [];
+                            const temAditivos = aditivos.length > 0;
+                            const aditivosVisiveis = temAditivos && idsContratosExpandidos.includes(contrato.id);
+                            // Sem aditivo: "+" cadastra o primeiro (só em contrato ATIVO). Com aditivos:
+                            // ">" expande e "v" recolhe a lista logo abaixo do contrato.
+                            const podeCadastrarAditivo = contrato.status === "ATIVO";
+                            const contratoApagado = contrato.status === "INATIVO";
+
+                            return (
+                            <React.Fragment key={contrato.id}>
+                            <tr className="hover:bg-gray-50/50 transition-colors group">
                               <td className="px-4 py-4 text-gray-900 font-medium">
-                                {contrato.nome || `Contrato #${contrato.id}`}
+                                <div className="flex items-center gap-3">
+                                  {temAditivos ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => alternarAditivosDoContrato(contrato.id)}
+                                      className="shrink-0 w-6 h-6 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center"
+                                      title={aditivosVisiveis ? "Ocultar aditivos" : `Mostrar aditivos (${aditivos.length})`}
+                                      aria-expanded={aditivosVisiveis}
+                                    >
+                                      {aditivosVisiveis ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                    </button>
+                                  ) : podeCadastrarAditivo ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => abrirCadastroDeAditivo(contrato)}
+                                      className="shrink-0 w-6 h-6 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center"
+                                      title="Cadastrar aditivo"
+                                    >
+                                      <Plus size={14} />
+                                    </button>
+                                  ) : (
+                                    <span className="shrink-0 w-6 h-6" aria-hidden="true" />
+                                  )}
+                                  <span>{contrato.nome || `Contrato #${contrato.id}`}</span>
+                                </div>
                               </td>
                               <td className="px-4 py-4 text-gray-900">
                                 {nomeLocador(contrato.idLocador)}
                               </td>
                               <td className="px-4 py-4 text-gray-900">
-                                {nomeLocatario(contrato.idLocatario)}
+                                {idsDosLocatarios(contrato).map((idLocatario) => (
+                                  <div key={idLocatario}>{nomeLocatario(idLocatario)}</div>
+                                ))}
                               </td>
                               <td className="px-4 py-4 text-gray-900 font-medium">
                                 {Number(contrato.valorAluguel).toLocaleString("pt-BR", {
@@ -756,16 +951,71 @@ export default function DetalhesImovel() {
                                   >
                                     <Download size={13} /> PDF
                                   </button>
-                                  <button
-                                    onClick={() => abrirEdicaoContrato(contrato)}
-                                    className="text-brand-600 hover:text-brand-800 font-medium text-xs"
-                                  >
-                                    Editar
-                                  </button>
+                                  <MenuAcoes
+                                    opcoes={[
+                                      ...(contratoApagado
+                                        ? [{ label: "Reativar", icon: RotateCcw, onClick: () => handleReativarContrato(contrato) }]
+                                        : [
+                                            { label: "Editar", icon: Pencil, onClick: () => abrirEdicaoContrato(contrato) },
+                                            { label: "Apagar", icon: Trash2, danger: true, onClick: () => handleApagarContrato(contrato) },
+                                          ]),
+                                      ...(isAdmin()
+                                        ? [{ label: "Apagar DEFINITIVO", icon: AlertTriangle, danger: true, onClick: () => handleApagarContratoDefinitivo(contrato) }]
+                                        : []),
+                                    ]}
+                                  />
                                 </div>
                               </td>
                             </tr>
-                          ))
+                            {aditivosVisiveis && (
+                              <tr className="bg-gray-50/40">
+                                <td colSpan={9} className="px-4 py-3 pl-14">
+                                  <ul className="space-y-1">
+                                    {aditivos.map((aditivo, indice) => (
+                                      <li key={aditivo.id} className="flex items-center gap-4 text-sm text-gray-900">
+                                        <span className="font-semibold">
+                                          Aditivo #{indice + 1} - Início: {formatarData(aditivo.dataInicio)} ; Fim: {formatarData(aditivo.dataFim)}
+                                          {aditivo.prorrogacao && (
+                                            <span className="ml-2 text-xs font-medium text-brand-700">(prorrogação)</span>
+                                          )}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleBaixarAditivo(contrato, aditivo)}
+                                          className="flex items-center gap-1 text-gray-500 hover:text-gray-800 font-medium text-xs"
+                                          title="Baixar o PDF do aditivo"
+                                        >
+                                          <Download size={13} /> PDF
+                                        </button>
+                                        {!contratoApagado && (
+                                          <MenuAcoes
+                                            opcoes={[
+                                              { label: "Editar", icon: Pencil, onClick: () => abrirEdicaoDeAditivo(contrato, aditivo) },
+                                              { label: "Apagar", icon: Trash2, danger: true, onClick: () => handleApagarAditivo(contrato, aditivo) },
+                                              ...(isAdmin()
+                                                ? [{ label: "Apagar DEFINITIVO", icon: AlertTriangle, danger: true, onClick: () => handleApagarAditivoDefinitivo(contrato, aditivo) }]
+                                                : []),
+                                            ]}
+                                          />
+                                        )}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                  {podeCadastrarAditivo && (
+                                    <button
+                                      type="button"
+                                      onClick={() => abrirCadastroDeAditivo(contrato)}
+                                      className="mt-2 text-brand-600 hover:text-brand-800 font-medium text-xs"
+                                    >
+                                      + Novo aditivo
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                            </React.Fragment>
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
@@ -898,7 +1148,9 @@ export default function DetalhesImovel() {
                             const pagaSemComprovante = despesa.status === "PAGA" && !despesa.temComprovante;
                             return (
                               <tr key={despesa.id} className="hover:bg-gray-50/50 transition-colors group">
-                                <td className="px-4 py-4 text-gray-900 font-medium">{despesa.descricao}</td>
+                                <td className="px-4 py-4 text-gray-900 font-medium">
+                                  {despesa.descricao}
+                                </td>
                                 <td className="px-4 py-4 text-gray-500">
                                   {TIPOS_DESPESA.find((t) => t.value === despesa.tipo)?.label || despesa.tipo}
                                 </td>
@@ -924,11 +1176,11 @@ export default function DetalhesImovel() {
                                 <td className="px-4 py-4 text-right">
                                   <div className="flex items-center justify-end gap-3">
                                     <button
-                                      onClick={() => setDespesaEditandoCompetencia(despesa)}
+                                      onClick={() => setDespesaEmEdicao(despesa)}
                                       className="flex items-center gap-1 text-gray-500 hover:text-gray-800 font-medium text-xs"
-                                      title="Corrigir o mês de referência desta despesa"
+                                      title="Corrigir os dados desta despesa"
                                     >
-                                      <Edit size={13} /> Mês
+                                      <Edit size={13} /> Editar
                                     </button>
                                     {quitada && (
                                       <button
@@ -1027,6 +1279,7 @@ export default function DetalhesImovel() {
                         <th className="px-4 py-3 font-medium">Mês de referência</th>
                         <th className="px-4 py-3 font-medium">Bruto</th>
                         <th className="px-4 py-3 font-medium">Comissão</th>
+                        <th className="px-4 py-3 font-medium">Despesas</th>
                         <th className="px-4 py-3 font-medium">Repassado</th>
                         <th className="px-4 py-3 font-medium">Data do repasse</th>
                         <th className="px-4 py-3 font-medium">Forma</th>
@@ -1037,7 +1290,7 @@ export default function DetalhesImovel() {
                     <tbody className="divide-y divide-gray-100">
                       {repassesImovel.length === 0 ? (
                         <tr>
-                          <td colSpan={9} className="px-4 py-4 text-gray-500 italic">
+                          <td colSpan={10} className="px-4 py-4 text-gray-500 italic">
                             Nenhum repasse registrado{filtroRepasseLocador || filtroRepasseDataInicio || filtroRepasseDataFim ? " para este filtro." : " ainda."}
                           </td>
                         </tr>
@@ -1048,6 +1301,7 @@ export default function DetalhesImovel() {
                             <td className="px-4 py-4 text-gray-500">{formatarData(repasse.competencia)}</td>
                             <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorAluguelBruto)}</td>
                             <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorComissao)}</td>
+                            <td className="px-4 py-4"><DespesasDoRepasse repasse={repasse} /></td>
                             <td className="px-4 py-4 font-medium text-emerald-700">{formatarMoeda(repasse.valorRepassado)}</td>
                             <td className="px-4 py-4 text-gray-500">{formatarData(repasse.dataRepasse)}</td>
                             <td className="px-4 py-4 text-gray-500">{repasse.formaPagamento || "—"}</td>
@@ -1165,6 +1419,40 @@ export default function DetalhesImovel() {
         </ModalContainer>
       )}
 
+      {modalCoLocatarioAberto && contratoAtivo && (
+        <ModalContainer
+          isOpen={modalCoLocatarioAberto}
+          onClose={() => setModalCoLocatarioAberto(false)}
+          title="Vincular Locatário ao Contrato"
+        >
+          <FormularioCoLocatario
+            contratos={contratos.filter((contrato) => contrato.status === "ATIVO")}
+            nomeLocador={nomeLocador}
+            onClose={() => setModalCoLocatarioAberto(false)}
+            onSuccess={() => {
+              setModalCoLocatarioAberto(false);
+              carregarContratos();
+            }}
+          />
+        </ModalContainer>
+      )}
+
+      {contratoParaAditivo && (
+        <ModalContainer
+          isOpen={!!contratoParaAditivo}
+          onClose={fecharModalDeAditivo}
+          title={aditivoEmEdicao ? "Editar Aditivo" : "Novo Aditivo"}
+        >
+          <FormularioAditivo
+            key={aditivoEmEdicao?.id ?? "novo"}
+            contrato={contratoParaAditivo}
+            aditivo={aditivoEmEdicao}
+            onClose={fecharModalDeAditivo}
+            onSuccess={() => handleAditivoSalvo(contratoParaAditivo)}
+          />
+        </ModalContainer>
+      )}
+
       {modalPosseAberto && (
         <ModalContainer
           isOpen={modalPosseAberto}
@@ -1202,17 +1490,18 @@ export default function DetalhesImovel() {
         </ModalContainer>
       )}
 
-      {despesaEditandoCompetencia && (
+      {despesaEmEdicao && (
         <ModalContainer
           isOpen
-          onClose={() => setDespesaEditandoCompetencia(null)}
-          title="Corrigir mês de referência"
+          onClose={() => setDespesaEmEdicao(null)}
+          title="Editar despesa"
         >
-          <ModalEditarCompetencia
-            despesa={despesaEditandoCompetencia}
-            onClose={() => setDespesaEditandoCompetencia(null)}
+          <ModalEditarDespesa
+            despesa={despesaEmEdicao}
+            imovelId={imovel.id}
+            onClose={() => setDespesaEmEdicao(null)}
             onSuccess={() => {
-              setDespesaEditandoCompetencia(null);
+              setDespesaEmEdicao(null);
               recarregarDespesas();
             }}
           />

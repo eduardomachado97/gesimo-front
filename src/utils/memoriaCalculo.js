@@ -27,19 +27,30 @@ export const TIPOS_DESPESA = [
   { value: "SEGURO_INCENDIO", label: "Seguro Incêndio" },
   { value: "MANUTENCAO", label: "Manutenção" },
   { value: "OUTRA", label: "Outra" },
+  // Acréscimo (ex.: Fundo de Reserva) e Desconto lançados como despesa: têm status pago/em aberto e aparecem no
+  // recibo do locatário. Na memória, o Desconto funciona como abatimento e o Acréscimo, como despesa extra.
+  { value: "ACRESCIMO", label: "Acréscimo" },
+  { value: "DESCONTO", label: "Desconto" },
 ];
+
+// O aluguel do mês já entra na memória automaticamente (valor do contrato): nunca é uma despesa extra.
+export const TIPOS_DESPESA_EXTRA = TIPOS_DESPESA.filter((tipo) => tipo.value !== "ALUGUEL");
+
+// Esta despesa em aberto é o aluguel do mês da memória? Se for, já está incluída como base do cálculo
+// (marcá-la de novo cobraria o aluguel em dobro). Aluguel de OUTRO mês, em atraso, segue selecionável.
+export const ehAluguelDoMesDaMemoria = (despesa, anoMes) =>
+  despesa.tipo === "ALUGUEL" && dataParaCompetencia(despesa.competencia ?? despesa.dataVencimento) === anoMes;
 
 export const novaDespesaExtraVazia = () => ({
   tipo: "IPTU",
   descricao: "",
   valor: "",
   dataVencimento: "",
-  aplicacao: "RATEIO",
-  idLocadorEspecifico: "",
 });
 
+// Abatimento (reduz o total a depositar) ou acréscimo. Vale para o depósito inteiro — não pertence a um
+// proprietário; o backend só o divide entre os locadores para exibir na memória.
 export const novoAjusteManualVazio = () => ({
-  idLocador: "",
   tipo: "DESCONTO",
   descricao: "",
   valor: "",
@@ -66,18 +77,14 @@ export function validarDespesaNova(despesa, indice) {
     erros.push(`Valor da despesa extra ${indice + 1} deve ser maior que zero.`);
   }
   if (!despesa.dataVencimento) erros.push(`Vencimento da despesa extra ${indice + 1} é obrigatório.`);
-  if (despesa.aplicacao === "LOCADOR_ESPECIFICO" && !despesa.idLocadorEspecifico) {
-    erros.push(`Escolha o proprietário que recebe o reembolso da despesa extra ${indice + 1}.`);
-  }
   return erros;
 }
 
-function validarAjuste(ajuste, indice) {
+export function validarAjuste(ajuste, indice) {
   const erros = [];
-  if (!ajuste.idLocador) erros.push(`Escolha o proprietário do ajuste ${indice + 1}.`);
-  if (!ajuste.descricao.trim()) erros.push(`Descrição do ajuste ${indice + 1} é obrigatória.`);
+  if (!ajuste.descricao.trim()) erros.push(`Descrição do abatimento/acréscimo ${indice + 1} é obrigatória.`);
   if (!Number.isFinite(paraNumero(ajuste.valor)) || paraNumero(ajuste.valor) <= 0) {
-    erros.push(`Valor do ajuste ${indice + 1} deve ser maior que zero.`);
+    erros.push(`Valor do abatimento/acréscimo ${indice + 1} deve ser maior que zero.`);
   }
   return erros;
 }
@@ -97,13 +104,11 @@ export function validarModal(estado) {
 }
 
 // Estado do modal -> corpo esperado por POST /imoveis/memoria-calculo
-export function montarPayload({ idImovel, anoMes, proprietariosComNome, estado }) {
+export function montarPayload({ idImovel, anoMes, proprietariosComNome, estado, regerar = false, locatarioPessoaJuridica = false }) {
   const despesasExtras = [
-    ...Object.entries(estado.despesasSelecionadas).map(([idDespesa, sel]) => ({
+    ...Object.keys(estado.despesasSelecionadas).map((idDespesa) => ({
       origem: "EXISTENTE",
       idDespesa: Number(idDespesa),
-      aplicacao: sel.aplicacao,
-      ...(sel.aplicacao === "LOCADOR_ESPECIFICO" && { idLocadorEspecifico: Number(sel.idLocadorEspecifico) }),
     })),
     ...estado.despesasNovas.map((d) => ({
       origem: "NOVA",
@@ -111,13 +116,10 @@ export function montarPayload({ idImovel, anoMes, proprietariosComNome, estado }
       descricao: d.descricao.trim(),
       valor: paraNumero(d.valor),
       dataVencimento: d.dataVencimento,
-      aplicacao: d.aplicacao,
-      ...(d.aplicacao === "LOCADOR_ESPECIFICO" && { idLocadorEspecifico: Number(d.idLocadorEspecifico) }),
     })),
   ];
 
   const ajustesManuais = estado.ajustesManuais.map((a) => ({
-    idLocador: Number(a.idLocador),
     tipo: a.tipo,
     descricao: a.descricao.trim(),
     valor: paraNumero(a.valor),
@@ -133,6 +135,9 @@ export function montarPayload({ idImovel, anoMes, proprietariosComNome, estado }
       tipoPessoa: p.tipoPessoa || "FISICA",
       numeroDependentes: Number(estado.proprietariosExtra[String(p.idLocador)]?.numeroDependentes || 0),
     })),
+    ...(regerar && { regerar: true }),
+    // Locatário Pessoa Jurídica: o backend abate o IRRF do total a depositar
+    ...(locatarioPessoaJuridica && { locatarioPessoaJuridica: true }),
     ...(despesasExtras.length > 0 && { despesasExtras }),
     ...(ajustesManuais.length > 0 && { ajustesManuais }),
     ...(estado.idContaBancaria && { contaBancaria: estado.contaBancariaEscolhida }),

@@ -17,6 +17,16 @@ export const baixarReciboAluguelPdf = async (params) => {
   return extrairNomeArquivo(resposta, "recibo-de-aluguel.pdf");
 };
 
+// Prestação de Contas do locador num GRUPO: um documento por locador no mês, somando todas as lojas (cada
+// contrato com a sua comissão). Mesma convenção de nome/documento resolvidos no front.
+export const prepararReciboGrupo = async ({ idGrupo, idLocador, competencia }) =>
+  corpo(await api.get("/recibos/locador/grupo/aluguel", { params: { idGrupo, idLocador, competencia } }));
+
+export const baixarReciboGrupoPdf = async (params) => {
+  const resposta = await api.get("/recibos/locador/grupo/aluguel/pdf", { params, responseType: "blob" });
+  return extrairNomeArquivo(resposta, "prestacao-de-contas-grupo.pdf");
+};
+
 // Prévia (JSON) do Recibo de Aluguel — LOCATÁRIO: comprova que ele quitou o aluguel do mês. Sem
 // rateio por posse partilhada (ele deve o valor cheio) e sem comissão (assunto interno entre
 // corretor e locador, não pertence a este recibo).

@@ -42,23 +42,17 @@ export function somaPosse(propriedadeimovel = []) {
   return Math.round(soma * 100) / 100;
 }
 
-// Não existe coluna própria para "complemento" no banco — o cadastro/edição de imóvel embute o
-// complemento dentro da própria "rua", separado por " - " (ver FormularioImovel.jsx/montarPayload).
-// Quem for EXIBIR o endereço precisa desfazer essa junção pra montar a ordem certa (número antes do
-// complemento, ex. "Rua X, 123 - Apto 4"), em vez de simplesmente colar ", número" depois da rua já
-// com o complemento embutido (o que resultava em "Rua X - Apto 4, 123" — complemento antes do número).
-export function separarRuaEComplemento(ruaBruta) {
-  const rua = ruaBruta || "";
-  if (!rua.includes(" - ")) return { rua, complemento: "" };
-  const partes = rua.split(" - ");
-  const complemento = partes.pop();
-  return { rua: partes.join(" - "), complemento };
+// O endereço do imóvel tem coluna própria de complemento (antes ele era embutido na "rua" com " - ";
+// o script prisma/sql/2026-endereco-complemento.sql separou os registros antigos). Exige esse script
+// aplicado: em banco sem ele, o complemento antigo continuaria dentro da rua.
+export function ruaEComplementoDoEndereco(endereco) {
+  return { rua: endereco?.rua || "", complemento: endereco?.complemento || "" };
 }
 
 export function enderecoDoImovel(imovel) {
   const e = imovel?.endereco;
   if (!e) return `Imóvel #${imovel?.id ?? ""}`;
-  const { rua, complemento } = separarRuaEComplemento(e.rua);
+  const { rua, complemento } = ruaEComplementoDoEndereco(e);
   const numeroEComplemento = `${e.numero || "S/N"}${complemento ? ` - ${complemento}` : ""}`;
   return `${rua || "Endereço não informado"}, ${numeroEComplemento}${e.bairro ? ` - ${e.bairro}` : ""}`;
 }

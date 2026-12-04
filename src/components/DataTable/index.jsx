@@ -4,8 +4,20 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import Button from "../Button";
+
+// Células de dados: o texto QUEBRA linha (inclusive e-mails e endereços longos) em vez de alargar a
+// tabela e forçar rolagem horizontal em telas menores. Só a coluna de ações fica numa linha, para os
+// botões nunca quebrarem; o padding encolhe abaixo de 1280px.
+function celulaDeDados(coluna) {
+  const base = "py-3 px-3 xl:py-4 xl:px-6 text-sm text-gray-800";
+  return coluna.key === "acoes" ? `${base} whitespace-nowrap` : `${base} [overflow-wrap:anywhere]`;
+}
 
 export default function DataTable({
   colunas,
@@ -22,6 +34,11 @@ export default function DataTable({
   mensagemVazia = "Nenhum registro encontrado.",
   // Enquanto uma busca no servidor está em andamento, a tabela fica esmaecida
   carregando = false,
+  // Ordenação por coluna: `ordenacao` = { chave, direcao } | null e `onOrdenar(chaveDaColuna)`.
+  // Sem `onOrdenar`, os cabeçalhos ficam como texto simples. A tabela só mostra o estado; quem
+  // ordena os `dados` é a página (ver utils/ordenacao.js).
+  ordenacao = null,
+  onOrdenar,
 }) {
   const [valorBusca, setValorBusca] = useState("");
 
@@ -31,6 +48,17 @@ export default function DataTable({
   };
 
   const buscaAtiva = valorBusca.trim() !== "";
+
+  // Grupos recolhidos pelo usuário (chave da linha). Começa vazio: todo grupo abre expandido ao
+  // carregar a página. Durante uma busca os grupos ficam sempre expandidos, para mostrar o que casou.
+  const [gruposRecolhidos, setGruposRecolhidos] = useState(() => new Set());
+
+  const alternarGrupo = (chave) =>
+    setGruposRecolhidos((atuais) => {
+      const proximos = new Set(atuais);
+      if (!proximos.delete(chave)) proximos.add(chave);
+      return proximos;
+    });
 
   return (
     <div className="w-full flex flex-col gap-4">
@@ -97,35 +125,119 @@ export default function DataTable({
             {/* Cabeçalho */}
             <thead>
               <tr className="border-b border-gray-100 bg-white">
-                {colunas.map((coluna, index) => (
-                  <th
-                    key={index}
-                    className="py-4 px-6 text-sm font-medium text-gray-500 whitespace-nowrap"
-                  >
-                    {coluna.label}
-                  </th>
-                ))}
+                {colunas.map((coluna, index) => {
+                  const ordenavel = Boolean(onOrdenar) && coluna.ordenavel !== false && coluna.key !== "acoes";
+                  const direcaoDaColuna = ordenacao?.chave === coluna.key ? ordenacao.direcao : null;
+                  const IconeDeOrdem =
+                    direcaoDaColuna === "asc" ? ArrowUp : direcaoDaColuna === "desc" ? ArrowDown : ArrowUpDown;
+
+                  return (
+                    <th
+                      key={index}
+                      aria-sort={
+                        direcaoDaColuna === "asc" ? "ascending" : direcaoDaColuna === "desc" ? "descending" : undefined
+                      }
+                      className="py-3 px-3 xl:py-4 xl:px-6 text-sm font-medium text-gray-500 whitespace-nowrap"
+                    >
+                      {ordenavel ? (
+                        <button
+                          type="button"
+                          onClick={() => onOrdenar(coluna.key)}
+                          title={`Ordenar por ${coluna.label}`}
+                          className="inline-flex items-center gap-1.5 hover:text-gray-800 transition-colors"
+                        >
+                          {coluna.label}
+                          <IconeDeOrdem
+                            size={14}
+                            className={direcaoDaColuna ? "text-brand-600" : "text-gray-400"}
+                          />
+                        </button>
+                      ) : (
+                        coluna.label
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
 
             {/* Linhas */}
             <tbody>
-              {dados?.map((linha, rowIndex) => (
-                <tr
-                  key={linha.id ?? rowIndex}
-                  className="border-b border-gray-50 hover:bg-slate-50 transition-colors last:border-0"
-                >
-                  {colunas.map((coluna, colIndex) => (
-                    <td
-                      key={colIndex}
-                      className="py-4 px-6 text-sm text-gray-800 whitespace-nowrap"
-                    >
-                      {/* O DataTable agora simplesmente renderiza o que a página mandar! */}
-                      {linha[coluna.key]}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              {dados?.map((linha, rowIndex) => {
+                const chaveDaLinha = linha.chaveLinha ?? linha.id ?? rowIndex;
+
+                // Linha de grupo: só o nome (com seta de recolher/expandir) e as ações; os imóveis do
+                // grupo vêm em "filhos" e aparecem logo abaixo, na ordem recebida (não são reordenados).
+                if (linha.filhos) {
+                  const expandido = buscaAtiva || !gruposRecolhidos.has(chaveDaLinha);
+                  const SetaDoGrupo = expandido ? ChevronDown : ChevronRight;
+                  const ultimaColuna = colunas[colunas.length - 1];
+
+                  return (
+                    <React.Fragment key={chaveDaLinha}>
+                      <tr className="border-b border-gray-100 bg-slate-50 hover:bg-slate-100/70 transition-colors">
+                        <td colSpan={colunas.length - 1} className="py-3 px-3 xl:px-6 text-sm">
+                          <button
+                            type="button"
+                            onClick={() => alternarGrupo(chaveDaLinha)}
+                            aria-expanded={expandido}
+                            title={expandido ? "Recolher grupo" : "Expandir grupo"}
+                            className="inline-flex items-center gap-2 font-semibold text-gray-900"
+                          >
+                            <SetaDoGrupo size={16} className="text-gray-500" />
+                            {linha[colunas[0].key]}
+                          </button>
+                        </td>
+                        <td className="py-3 px-3 xl:px-6 text-sm whitespace-nowrap">{linha[ultimaColuna.key]}</td>
+                      </tr>
+
+                      {expandido && linha.filhos.length === 0 && (
+                        <tr className="border-b border-gray-50">
+                          <td colSpan={colunas.length} className="py-3 pl-14 text-sm italic text-gray-400">
+                            Nenhum imóvel neste grupo.
+                          </td>
+                        </tr>
+                      )}
+
+                      {expandido &&
+                        linha.filhos.map((filho, indiceDoFilho) => (
+                          <tr
+                            key={`${chaveDaLinha}-${filho.id ?? indiceDoFilho}`}
+                            className="border-b border-gray-50 hover:bg-slate-50 transition-colors"
+                          >
+                            {colunas.map((coluna, colIndex) => (
+                              <td
+                                key={colIndex}
+                                className={`${celulaDeDados(coluna)} ${
+                                  colIndex === 0 ? "pl-8 xl:pl-12 border-l-4 border-l-brand-100" : ""
+                                }`}
+                              >
+                                {filho[coluna.key]}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                    </React.Fragment>
+                  );
+                }
+
+                return (
+                  <tr
+                    key={chaveDaLinha}
+                    className="border-b border-gray-50 hover:bg-slate-50 transition-colors last:border-0"
+                  >
+                    {colunas.map((coluna, colIndex) => (
+                      <td
+                        key={colIndex}
+                        className={celulaDeDados(coluna)}
+                      >
+                        {/* O DataTable agora simplesmente renderiza o que a página mandar! */}
+                        {linha[coluna.key]}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
 
               {/* Estado Vazio */}
               {(!dados || dados.length === 0) && (

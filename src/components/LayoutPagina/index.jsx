@@ -19,13 +19,13 @@ export default function LayoutPagina({ titulo, descricao, trilha, children }) {
   }, [menuAberto]);
 
   return (
-    <div className="flex h-full w-screen bg-cream overflow-hidden font-sans">
+    <div className="flex h-full w-full bg-cream overflow-hidden font-sans">
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nome} />
 
-      <div className="flex-1 flex flex-col overflow-y-auto">
+      <div className="min-w-0 flex-1 flex flex-col overflow-y-auto">
         <Header nome={nome} />
 
-        <main className="p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col">
+        <main className="p-4 sm:p-6 xl:p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col">
           {trilha && <Breadcrumbs itens={trilha} />}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-gray-900 mb-1 tracking-tight">{titulo}</h1>

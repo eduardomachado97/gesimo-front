@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom"; // Ferramenta para mudar de página
 import { Eye, EyeOff } from "lucide-react"; // Ícones minimalistas para a senha
 import { api } from "../../services/api";
-import { getAccessToken, setAccessToken } from "../../utils/auth";
+import { getAccessToken, isTokenValid, setAccessToken } from "../../utils/auth";
 import estilos from "./login.module.css";
 import logo from "../../assets/logo-estilo-imoveis.jpg";
 
@@ -18,9 +18,15 @@ export default function Login() {
   // este componente só monta DEPOIS daquela renovação terminar (verificandoSessao em App.jsx), por
   // aqui getAccessToken() já reflete o resultado real: se deu certo, pula a tela de login.
   // "replace: true" evita que esse flash de login fique no histórico (botão Voltar não cai nele).
+  // "destino": página que o usuário tentou abrir quando a sessão caiu (ver ProtectedRoute) — depois
+  // do login ele volta para ela, em vez de ser sempre levado ao Dashboard.
+  const destinoAposLogin = location.state?.destino || "/dashboard";
+
   useEffect(() => {
-    if (getAccessToken()) navegar("/dashboard", { replace: true });
-  }, [navegar]);
+    // isTokenValid (e não só "existe token"): um token vencido na memória não é sessão ativa, e tratá-lo
+    // como tal faz Login e ProtectedRoute se redirecionarem um ao outro em laço.
+    if (isTokenValid(getAccessToken())) navegar(destinoAposLogin, { replace: true });
+  }, [navegar, destinoAposLogin]);
 
   // Estados do formulário
   const [email, setEmail] = useState("");
@@ -33,7 +39,7 @@ export default function Login() {
 
   // Controla se o backend deve emitir um refresh token de 15 dias (cookie httpOnly) além do access
   // token normal — sem marcar, a sessão termina no fim do access token de vida curta, como antes.
-  const [manterConectado, setManterConectado] = useState(false);
+  const [manterConectado, setManterConectado] = useState(true);
 
   // Função disparada ao clicar no botão Entrar
   const realizarLogin = async (evento) => {
@@ -73,8 +79,16 @@ export default function Login() {
           await window.gesimoSessao.salvarRefreshToken(resposta.data.refresh_token);
         }
 
-        // Autoriza e redireciona para o Dashboard
-        navegar("/dashboard");
+        // Diagnóstico de "deslogou sozinho": registra se este login realmente gerou uma sessão renovável.
+        // Sem refresh token a sessão acaba sozinha no fim do access token (15 min), por desenho.
+        if (window.gesimoDesktop) {
+          window.gesimoSessao.registrarDiagnostico(
+            `login(): manterConectado=${manterConectado}, refresh token ${resposta.data.refresh_token ? 'RECEBIDO e salvo' : 'AUSENTE (a sessão não será renovada)'}`,
+          );
+        }
+
+        // Autoriza e redireciona (para a página que o usuário tentava abrir, ou o Dashboard)
+        navegar(destinoAposLogin, { replace: true });
       } else {
         setErro("Token não retornado pelo servidor.");
       }

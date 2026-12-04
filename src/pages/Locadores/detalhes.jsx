@@ -1,3 +1,4 @@
+import DespesasDoRepasse from "../../components/DespesasDoRepasse";
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Edit, Trash2, MapPin, User, Mail, Phone, Home, Plus, FileText, Receipt, Pencil, Banknote, AlertTriangle, Download, ShieldAlert, RotateCcw } from 'lucide-react';
@@ -263,10 +264,10 @@ export default function DetalhesLocador() {
     <div className="flex h-full bg-cream overflow-hidden font-sans">
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nomeUsuario} />
       
-      <div className="flex-1 flex flex-col overflow-y-auto">
+      <div className="min-w-0 flex-1 flex flex-col overflow-y-auto">
         <Header nome={nomeUsuario} />
 
-        <main className="p-8 max-w-7xl mx-auto w-full flex-1">
+        <main className="p-4 sm:p-6 xl:p-8 max-w-7xl mx-auto w-full flex-1">
           <Breadcrumbs
             itens={[ITEM_DASHBOARD, { label: "Locadores", path: "/locadores" }, { label: nomeExibicao }]}
           />
@@ -300,7 +301,9 @@ export default function DetalhesLocador() {
                 <div className="flex items-center gap-2 text-gray-500">
                   <MapPin size={16} />
                   <span>
-                    {locador.endereco?.rua || locador.endereco?.logradouro || "Endereço não informado"}, {locador.endereco?.numero || "S/N"} - {locador.endereco?.cidade || ""} / {locador.endereco?.estado || ""}
+                    {locador.endereco?.rua || locador.endereco?.logradouro || "Endereço não informado"}, {locador.endereco?.numero || "S/N"}
+                    {locador.endereco?.complemento ? ` - ${locador.endereco.complemento}` : ""}
+                    {" — "}{locador.endereco?.cidade || ""} / {locador.endereco?.estado || ""}
                   </span>
                 </div>
               </div>
@@ -463,6 +466,7 @@ export default function DetalhesLocador() {
                       <th className="px-4 py-3 font-medium">Mês de referência</th>
                       <th className="px-4 py-3 font-medium">Bruto</th>
                       <th className="px-4 py-3 font-medium">Comissão</th>
+                      <th className="px-4 py-3 font-medium">Despesas</th>
                       <th className="px-4 py-3 font-medium">Repassado</th>
                       <th className="px-4 py-3 font-medium">Data do repasse</th>
                       <th className="px-4 py-3 font-medium">Forma</th>
@@ -473,7 +477,7 @@ export default function DetalhesLocador() {
                   <tbody className="divide-y divide-gray-100">
                     {repasses.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="px-4 py-4 text-gray-500 italic">
+                        <td colSpan={10} className="px-4 py-4 text-gray-500 italic">
                           Nenhum repasse registrado{filtroImovelRepasse || filtroDataInicio || filtroDataFim ? " para este filtro." : " ainda."}
                         </td>
                       </tr>
@@ -484,6 +488,7 @@ export default function DetalhesLocador() {
                           <td className="px-4 py-4 text-gray-500">{formatarData(repasse.competencia)}</td>
                           <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorAluguelBruto)}</td>
                           <td className="px-4 py-4 text-gray-500">{formatarMoeda(repasse.valorComissao)}</td>
+                          <td className="px-4 py-4"><DespesasDoRepasse repasse={repasse} /></td>
                           <td className="px-4 py-4 font-medium text-emerald-700">{formatarMoeda(repasse.valorRepassado)}</td>
                           <td className="px-4 py-4 text-gray-500">{formatarData(repasse.dataRepasse)}</td>
                           <td className="px-4 py-4 text-gray-500">{repasse.formaPagamento || "—"}</td>

@@ -14,6 +14,16 @@ import Breadcrumbs from "../../components/Breadcrumbs";
 import { ITEM_DASHBOARD } from "../../utils/breadcrumbs";
 import { api } from "../../services/api";
 import { correspondeABusca } from "../../utils/busca";
+import { ordenarLinhas, useOrdenacao } from "../../utils/ordenacao";
+
+// "imoveis" ordena pelo número (null = contagem indisponível, vai para o fim); o texto exibido é "—" nesse caso.
+const COLUNAS_DA_TABELA = [
+  { key: "nomeExibicao", label: "Nome" },
+  { key: "documentoExibicao", label: "CPF/CNPJ" },
+  { key: "email", label: "Email" },
+  { key: "imoveis", label: "Imóveis", valorOrdenacao: (linha) => linha.quantidadeImoveis },
+  { key: "acoes", label: "Ações" },
+];
 import { mensagemDeErro } from "../../utils/erros";
 import { isAdmin } from "../../utils/auth";
 
@@ -86,13 +96,38 @@ export default function Locadores() {
     }
   };
 
-  const colunasDaTabela = [
-    { key: "nomeExibicao", label: "Nome" },
-    { key: "documentoExibicao", label: "CPF/CNPJ" },
-    { key: "email", label: "Email" },
-    { key: "imoveis", label: "Imóveis" },
-    { key: "acoes", label: "Ações" },
-  ];
+  const [ordenacao, alternarOrdenacao] = useOrdenacao();
+
+  // Quantidade de imóveis por locador (id -> total). null enquanto carrega ou se a consulta falhar:
+  // nesse caso a coluna mostra "—", nunca um "0" que pareceria verdadeiro.
+  const [imoveisPorLocador, setImoveisPorLocador] = useState(null);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    api
+      .get("/imoveis")
+      .then((resposta) => {
+        if (cancelado) return;
+        const imoveis = resposta.data?.data ?? resposta.data ?? [];
+        const contagem = {};
+        imoveis.forEach((imovel) => {
+          (imovel.propriedadeimovel ?? []).forEach((posse) => {
+            const idLocador = String(posse.idLocador);
+            contagem[idLocador] = (contagem[idLocador] ?? 0) + 1;
+          });
+        });
+        setImoveisPorLocador(contagem);
+      })
+      .catch((erro) => {
+        console.error("Erro ao contar os imóveis dos locadores:", erro);
+        if (!cancelado) setImoveisPorLocador(null);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   // 2. Usamos useCallback para que a função possa ser chamada de outros lugares
   const carregarLocadores = useCallback(async () => {
@@ -161,6 +196,15 @@ export default function Locadores() {
     [locadores, termoBusca],
   );
 
+  // Sem ordenação escolhida, a tabela abre em ordem alfabética de nome.
+  const locadoresOrdenados = useMemo(() => {
+    const comContagem = locadoresFiltrados.map((locador) => {
+      const quantidadeImoveis = imoveisPorLocador ? (imoveisPorLocador[String(locador.id)] ?? 0) : null;
+      return { ...locador, quantidadeImoveis, imoveis: quantidadeImoveis ?? "—" };
+    });
+    return ordenarLinhas(comContagem, COLUNAS_DA_TABELA, ordenacao, "nomeExibicao");
+  }, [locadoresFiltrados, imoveisPorLocador, ordenacao]);
+
   const botaoNovoLocador = (
     <Button variant="primary" icon={Plus} onClick={() => setModalAberto(true)}>
       Novo Locador
@@ -168,13 +212,13 @@ export default function Locadores() {
   );
 
   return (
-    <div className="flex h-full w-screen bg-cream overflow-hidden font-sans">
+    <div className="flex h-full w-full bg-cream overflow-hidden font-sans">
       <Sidebar menuAberto={menuAberto} setMenuAberto={setMenuAberto} nome={nome} />
 
-      <div className="flex-1 flex flex-col overflow-y-auto">
+      <div className="min-w-0 flex-1 flex flex-col overflow-y-auto">
         <Header nome={nome} />
 
-        <main className="p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col">
+        <main className="p-4 sm:p-6 xl:p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col">
           <Breadcrumbs itens={[ITEM_DASHBOARD, { label: "Locadores" }]} />
           <div className="flex flex-wrap items-start justify-between gap-3 mb-8">
             <div>
@@ -204,8 +248,10 @@ export default function Locadores() {
           )}
 
           <DataTable
-            colunas={colunasDaTabela}
-            dados={locadoresFiltrados}
+            colunas={COLUNAS_DA_TABELA}
+            dados={locadoresOrdenados}
+            ordenacao={ordenacao}
+            onOrdenar={alternarOrdenacao}
             paginaAtual={paginaAtual}
             totalPaginas={totalPaginas}
             onPageChange={lidarComMudancaDePagina}

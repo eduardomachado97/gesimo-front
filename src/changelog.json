@@ -1,0 +1,35 @@
+{
+  "pendente": [],
+  "versoes": [
+    {
+      "versao": "0.1.39",
+      "data": "2026-12-03",
+      "itens": [
+        {
+          "tipo": "novo",
+          "texto": "Registro de repasse mais completo: aluguel, comissão e valor repassado já vêm preenchidos pelo que está lançado no mês, e as despesas aparecem para marcar. O que foi abatido fica gravado e pode ser consultado na coluna \"Despesas\" das listas de repasses."
+        },
+        {
+          "tipo": "novo",
+          "texto": "Janela de novidades, que aparece depois de cada atualização. Para rever, clique no seu nome no canto superior direito e em \"Novidades\"."
+        },
+        {
+          "tipo": "melhoria",
+          "texto": "A prestação de contas ao locador agora mostra os créditos e débitos do mês (aluguel − comissão − despesas = repasse), e você escolhe quais despesas entram. Já vêm marcadas as despesas pagas do mês e os descontos."
+        },
+        {
+          "tipo": "correcao",
+          "texto": "Descontos lançados no imóvel passam a aparecer na prestação de contas, mesmo sem estarem marcados como pagos."
+        },
+        {
+          "tipo": "atencao",
+          "texto": "Despesas pagas do mês, como condomínio e IPTU, vêm marcadas como abatimento do locador. Confira antes de gerar e desmarque o que não deve ser descontado dele. Acréscimos não entram, porque são cobrados direto do locatário."
+        },
+        {
+          "tipo": "removido",
+          "texto": "A escolha \"do locatário\" ou \"do locador\" no lançamento de despesas deixou de existir. Em imóvel com mais de um dono, dá para indicar de qual proprietário a despesa é abatida."
+        }
+      ]
+    }
+  ]
+}
